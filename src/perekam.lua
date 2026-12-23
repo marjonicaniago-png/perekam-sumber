@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.3
+-- Perekam Suara Jieshuo versi 3.4
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --

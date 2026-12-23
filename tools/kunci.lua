@@ -419,12 +419,21 @@ end
 function M.lock(src, doArmor)
   if src:sub(1,3) == "\239\187\191" then src = src:sub(4) end
   src = src:gsub("^#![^\r\n]*[\r\n]+", "")
+  -- Pertahankan blok komentar paling atas sebagai penanda terbaca.
+  -- Pemeriksa update sebagian plugin mencari nama plugin di dalam file,
+  -- padahal isi terkunci menyembunyikan semua teks. Komentar di atas aman.
+  local baris = {}
+  for line in (src .. "\n"):gmatch("([^\n]*)\n") do
+    local t = line:gsub("\r$", "")
+    if t:match("^%s*%-%-") or t:match("^%s*$") then baris[#baris+1] = t else break end
+  end
+  local header = #baris > 0 and (table.concat(baris, "\n") .. "\n") or ""
   local npool = 0
   local inner = src
   if doArmor then inner, npool = M.armorStrings(src) end
   local loader1 = buildInner(inner)
   local outer = buildOuter(loader1)
-  return outer, { pool = npool, armored = inner }
+  return header .. outer, { pool = npool, armored = inner }
 end
 
 return M
