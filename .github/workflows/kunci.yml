@@ -1,0 +1,42 @@
+name: Kunci dan terbitkan
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'tools/**'
+      - '.github/workflows/kunci.yml'
+  workflow_dispatch:
+
+jobs:
+  terbitkan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode sumber
+        uses: actions/checkout@v4
+
+      - name: Pasang Lua 5.3
+        run: sudo apt-get update && sudo apt-get install -y lua5.3
+
+      - name: Kunci kode asli
+        run: |
+          mkdir -p dist
+          lua5.3 tools/lock_cli.lua src/perekam.lua dist/main.lua dist/versi.txt
+          echo "Versi terkunci: $(cat dist/versi.txt), ukuran $(wc -c < dist/main.lua) byte"
+
+      - name: Terbitkan hasil terkunci ke repo publik
+        env:
+          TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/marjonicaniago-png/pengolah-suara-jieshuo.git" pub
+          cp dist/main.lua pub/plugin/main.lua
+          cp dist/versi.txt pub/plugin/versi_plugin.txt
+          cd pub
+          git config user.name "Pengunci Otomatis"
+          git config user.email "noreply@anthropic.com"
+          if git diff --quiet; then
+            echo "Tidak ada perubahan untuk diterbitkan."
+            exit 0
+          fi
+          git add plugin/main.lua plugin/versi_plugin.txt
+          git commit -m "Terbitkan perekam terkunci versi $(cat ../dist/versi.txt)"
+          git push
