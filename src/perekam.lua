@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.4
+-- Perekam Suara Jieshuo versi 3.4.1
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.4"
+local VERSI = "3.4.1"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -1619,8 +1619,8 @@ mulaiRekam = function(s, modeTes)
     #efekAktif > 0 and table.concat(efekAktif, ", ") or "tidak ada"))
   if s.olah == "1" then
     if R.olah then
-      catatLog(string.format("Pengolah suara aktif: gaya %s, bising %s, dengung %s, bass %s, treble %s, desis %s, kunci %s%s, dua mikrofon %s, ratakan %s, penguat %s",
-        s.gaya, s.bising, s.dengung, s.bass, s.treble, s.desis, s.kunci .. " " .. tostring(s.kunciKuat),
+      catatLog(string.format("Pengolah suara aktif: gaya %s, bising %s, dengung %s, jelas %s, bass %s, treble %s, desis %s, kunci %s%s, dua mikrofon %s, ratakan %s, penguat %s",
+        s.gaya, s.bising, s.dengung, s.jelas, s.bass, s.treble, s.desis, s.kunci .. " " .. tostring(s.kunciKuat),
         (R.infoKunci and (" (" .. R.infoKunci:gsub(" untuk .*", ""):gsub("Memakai kalibrasi .*", "memakai kalibrasi tempat") .. (R.nomorTempat and (", tempat nomor " .. R.nomorTempat) or "") .. ")") or ""),
         s.duamik, s.ratakan, s.penguat))
     end
