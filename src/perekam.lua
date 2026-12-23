@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.5
+-- Perekam Suara Jieshuo versi 3.6
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.5"
+local VERSI = "3.6"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 9
+local NOMOR_PENGOLAH_MIN = 10
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -61,6 +61,7 @@ local JARAK_TEMPAT = 150 -- meter
 local FILE_CEK_PLUGIN = FOLDER_DATA .. "/plugin_cek.txt"
 local FILE_NOMOR = FOLDER_DATA .. "/nomor_rekaman.txt"
 local FILE_LAPORAN = FOLDER_DATA .. "/laporan.txt"
+local FILE_LEWATI = FOLDER_DATA .. "/rapi_lewati.txt"
 local EMAIL_PEMBUAT = "marjoni.rizki@gmail.com"
 local SAMPLE_RATE = 48000
 local CHUNK = 2048
@@ -71,6 +72,7 @@ local CTX = this or service
 REK = REK or { aktif = false }
 
 local berhentiSimpan, bukaPengaturan, mulaiRekam, pilih
+local tawarkanRapi, cariBelumRapi, rapikanSemua
 
 -- =====================================================
 -- ALAT BANTU
@@ -211,6 +213,8 @@ local AWAL = {
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "",
+  -- Pembersih dalam (merapikan setelah rekam)
+  rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   -- Suara pemberitahuan
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
   ttsSuaraNama = "Otomatis, bahasa Indonesia", ttsCepat = "1.0", ttsNada = "1.0", ttsVolume = "1.0", ttsJalur = "media",
@@ -219,6 +223,7 @@ local URUTAN = { "format", "kualitas", "mik", "saluran", "batas", "ns", "agc", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "kunciKuat", "kunciTempat",
+  "rapi", "rapiKualitas", "rapiPindai",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
 -- Gaya suara siap pakai
@@ -273,6 +278,10 @@ local PILIHAN = {
     label = { "Halus, suasana ruangan tetap samar terdengar", "Sedang", "Kuat, bising hilang hampir total" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
+  { kunci = "rapi", judul = "Rapikan setelah rekam", nilai = { "tanya", "otomatis", "jangan" },
+    label = { "Tanya dulu setiap selesai", "Otomatis langsung dirapikan", "Jangan tawarkan" } },
+  { kunci = "rapiKualitas", judul = "Kualitas hasil rapi", nilai = { "hemat", "sedang", "jernih" },
+    label = { "Hemat, file paling kecil", "Sedang, bagus untuk ceramah", "Jernih, file sedikit lebih besar" } },
   { kunci = "ttsMesin", judul = "Mesin suara", dinamis = true },
   { kunci = "ttsSuara", judul = "Jenis suara", dinamis = true },
   { kunci = "ttsCepat", judul = "Kecepatan suara", nilai = { "0.6", "0.8", "1.0", "1.25", "1.5", "2.0" },
@@ -307,6 +316,10 @@ local TAMPILAN = {
   { "pilih", "kunciKuat" },
   { "centang", "duamik", "Mode dua mikrofon, hanya untuk HP di bawah setengah meter dari mulut. Suara pelan bisa ikut hilang" },
   { "pilih", "dengar" },
+  { "judul", "Bagian merapikan rekaman" },
+  { "pilih", "rapi" }, { "pilih", "rapiKualitas" },
+  { "centang", "rapiPindai", "Ingatkan rekaman yang belum dirapikan saat plugin dibuka" },
+  { "tombol", "bRapikan", "Rapikan rekaman yang belum dirapikan sekarang" },
   { "judul", "Bagian kemudahan" },
   { "centang", "peringatan", "Peringatan suara terlalu pelan atau keras" },
   { "centang", "telepon", "Jeda otomatis saat ada telepon" },
@@ -1689,6 +1702,13 @@ local function selesaiAkhir(R)
   if R.s.bagikan == "1" then
     pcall(function() service.shareFile(R.akhirPath) end)
   end
+  -- Tawarkan merapikan (pembersih dalam) setelah rekaman tersimpan
+  if R.s.olah == "1" and R.s.rapi ~= "jangan" and R.akhirPath and File(R.akhirPath).exists() then
+    local jeda = R.s.rapi == "otomatis" and 1800 or 2600
+    nanti(jeda, function()
+      if tawarkanRapi then tawarkanRapi(R.akhirPath, R.s, nil) end
+    end)
+  end
 end
 
 local function tanyaNama(R)
@@ -2125,6 +2145,339 @@ local function pulihkan()
   else
     catatLog("Pemulihan: tidak ada yang bisa diselamatkan")
   end
+end
+
+-- =====================================================
+-- PEMBERSIH DALAM (merapikan rekaman setelah selesai)
+-- Decode berkas -> penghilang bising offline -> encode padat.
+-- =====================================================
+local EKS_AUDIO = { [".m4a"] = true, [".opus"] = true, [".wav"] = true, [".aac"] = true, [".mp3"] = true, [".ogg"] = true }
+local BITRATE_RAPI = { hemat = 40000, sedang = 56000, jernih = 80000 }
+
+local function pathBersih(path)
+  return tanpaEkstensi(path) .. " bersih.m4a"
+end
+
+local function sudahBersih(path)
+  return File(pathBersih(path)).exists()
+end
+
+local function dilewati(path)
+  local isi = bacaTeks(FILE_LEWATI) or ""
+  local nd = File(path).getName()
+  for baris in (isi .. "\n"):gmatch("([^\n]*)\n") do
+    if baris == nd then return true end
+  end
+  return false
+end
+
+local function tandaiLewati(path)
+  pcall(tulisTeks, FILE_LEWATI, File(path).getName() .. "\n", true)
+end
+
+-- Memuat kelas pengolah dari dex (untuk membuat pembersih & jadikanMono)
+local function muatKelasPengolah()
+  if REK.pustaka then return REK.pustaka end
+  local fAda = File(folderPustaka(), "pengolah.dex")
+  local nomor = tonumber(((bacaTeks(File(folderPustaka(), "versi.txt").getAbsolutePath()) or ""):match("%d+")) or "") or 0
+  if not (fAda.exists() and fAda.length() > 0) or nomor < NOMOR_PENGOLAH_MIN then
+    local siap = perbaruiPustaka(true)
+    if not siap then return nil end
+    nomor = tonumber(((bacaTeks(File(folderPustaka(), "versi.txt").getAbsolutePath()) or ""):match("%d+")) or "") or 0
+  end
+  local props = System.getProperties()
+  local kunciProp = "bangjoni.perekam.pengolah." .. nomor
+  local kelas = props.get(kunciProp)
+  if kelas == nil then
+    local fDex = File(folderPustaka(), "pengolah.dex")
+    fDex.setReadOnly()
+    local loader = DexClassLoader(fDex.getAbsolutePath(), service.getCodeCacheDir().getAbsolutePath(), nil, service.getClassLoader())
+    local okK, k = pcall(function() return loader.loadClass("bangjoni.suara.b" .. nomor .. ".Pengolah") end)
+    if not okK then k = loader.loadClass("bangjoni.suara.Pengolah") end
+    kelas = k
+    props.put(kunciProp, kelas)
+  end
+  REK.pustaka = kelas
+  REK.pustakaNomor = nomor
+  return kelas
+end
+
+local function bersihkanTutup(C)
+  pcall(function() C.dec.stop() end)
+  pcall(function() C.dec.release() end)
+  pcall(function() C.enc.stop() end)
+  pcall(function() C.enc.release() end)
+  pcall(function() C.mux.release() end)
+  pcall(function() C.ex.release() end)
+end
+
+-- Satu putaran kerja: umpan decoder -> pembersih -> encoder -> muxer.
+local function bersihLangkah(C)
+  -- 1. Umpan extractor ke decoder, tarik PCM ke pembersih
+  if not C.decEnd then
+    for _ = 1, 50 do
+      if not C.inEnd then
+        local iidx = C.dec.dequeueInputBuffer(0)
+        if iidx >= 0 then
+          local ib = C.dec.getInputBuffer(iidx)
+          local sz = C.ex.readSampleData(ib, 0)
+          if sz < 0 then
+            C.dec.queueInputBuffer(iidx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            C.inEnd = true
+          else
+            C.dec.queueInputBuffer(iidx, 0, sz, C.ex.getSampleTime(), 0)
+            C.ex.advance()
+          end
+        end
+      end
+      local oidx = C.dec.dequeueOutputBuffer(C.dinfo, 0)
+      if oidx >= 0 then
+        local size = bulat(C.dinfo.size)
+        local flags = bulat(C.dinfo.flags)
+        if size > 0 and (flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 then
+          local ob = C.dec.getOutputBuffer(oidx)
+          local data = byte[size]
+          ob.position(bulat(C.dinfo.offset))
+          ob.get(data)
+          local n = size
+          if C.chIn == 2 then n = bulat(C.p.jadikanMono(data, size)) end
+          C.pb.masuk(data, n)
+        end
+        C.dec.releaseOutputBuffer(oidx, false)
+        if (flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) ~= 0 then C.decEnd = true end
+      elseif oidx == MediaCodec.INFO_TRY_AGAIN_LATER then
+        if C.inEnd then break end
+      end
+      if C.decEnd then break end
+    end
+  end
+  -- 2. Kalau decoder habis, tutup pembersih sekali untuk mengeluarkan ekor
+  if C.decEnd and not C.pbTutup then C.pb.tutup(); C.pbTutup = true end
+  -- 3. Ambil hasil pembersih -> encoder
+  while C.pb.tersedia() > 0 do
+    local iidx = C.enc.dequeueInputBuffer(0)
+    if iidx < 0 then break end
+    local ib = C.enc.getInputBuffer(iidx)
+    ib.clear()
+    local cap = math.min(ib.remaining(), 16384)
+    if C.mono.length < cap then C.mono = byte[cap] end
+    local got = C.pb.ambil(C.mono, cap)
+    if got <= 0 then C.enc.queueInputBuffer(iidx, 0, 0, 0, 0); break end
+    ib.put(C.mono, 0, got)
+    local pts = (C.pts * 1000000) // (C.sr * 2)
+    C.enc.queueInputBuffer(iidx, 0, got, pts, 0)
+    C.pts = C.pts + got
+  end
+  -- 4. Kalau semua sumber habis, kirim tanda akhir ke encoder sekali
+  if C.pbTutup and C.pb.tersedia() <= 0 and not C.encInEnd then
+    local iidx = C.enc.dequeueInputBuffer(0)
+    if iidx >= 0 then
+      C.enc.queueInputBuffer(iidx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+      C.encInEnd = true
+    end
+  end
+  -- 5. Tarik hasil encoder -> muxer
+  while true do
+    local oidx = C.enc.dequeueOutputBuffer(C.info, 0)
+    if oidx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED then
+      C.track = C.mux.addTrack(C.enc.getOutputFormat())
+      C.mux.start()
+      C.muxMulai = true
+    elseif oidx >= 0 then
+      local size = bulat(C.info.size)
+      local flags = bulat(C.info.flags)
+      if size > 0 and (flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 and C.muxMulai then
+        local ob = C.enc.getOutputBuffer(oidx)
+        C.mux.writeSampleData(C.track, ob, C.info)
+        C.outBytes = C.outBytes + size
+      end
+      C.enc.releaseOutputBuffer(oidx, false)
+      if (flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) ~= 0 then C.encEnd = true end
+    else
+      break
+    end
+  end
+end
+
+-- Membersihkan satu berkas. 'lalu(ok, pathHasil)' dipanggil saat selesai.
+local function bersihkanFile(path, bising, kualitas, lalu)
+  local kelas = muatKelasPengolah()
+  if not kelas then
+    bicara("Pengolah suara belum terunduh, tidak bisa merapikan. Periksa internet.")
+    if lalu then lalu(false) end
+    return
+  end
+  local C = { outBytes = 0, pts = 0 }
+  C.lalu = lalu
+  local ok, err = pcall(function()
+    C.ex = MediaExtractor()
+    C.ex.setDataSource(path)
+    local mime, fmt, ti
+    for i = 0, C.ex.getTrackCount() - 1 do
+      local f = C.ex.getTrackFormat(i)
+      local mm = tostring(f.getString(MediaFormat.KEY_MIME))
+      if mm:find("audio") then ti = i; fmt = f; mime = mm; break end
+    end
+    if not ti then error("tidak ada jalur audio") end
+    C.ex.selectTrack(ti)
+    C.chIn = fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT) and bulat(fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)) or 1
+    C.sr = fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE) and bulat(fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)) or 48000
+    C.durasiUs = fmt.containsKey("durationUs") and fmt.getLong("durationUs") or 0
+    C.dec = MediaCodec.createDecoderByType(mime)
+    C.dec.configure(fmt, nil, nil, 0)
+    C.dec.start()
+    C.p = kelas.newInstance()
+    C.pb = C.p.buatPembersih(C.sr, bising)
+    C.out = pathBersih(path)
+    local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
+    local efmt = MediaFormat.createAudioFormat("audio/mp4a-latm", C.sr, 1)
+    efmt.setInteger(MediaFormat.KEY_BIT_RATE, br)
+    efmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+    efmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+    C.enc = MediaCodec.createEncoderByType("audio/mp4a-latm")
+    C.enc.configure(efmt, nil, nil, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    C.enc.start()
+    C.mux = MediaMuxer(C.out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    C.track = -1
+    C.info = MediaCodec.BufferInfo()
+    C.dinfo = MediaCodec.BufferInfo()
+    C.mono = byte[16384]
+  end)
+  if not ok then
+    catatLog("Pembersih gagal disiapkan: " .. tostring(err))
+    if C.ex then bersihkanTutup(C) end
+    pcall(function() if C.out then hapus(C.out) end end)
+    bicara("Rekaman ini tidak bisa dirapikan.")
+    if lalu then lalu(false) end
+    return
+  end
+  catatLog("Pembersih mulai: " .. File(path).getName() .. ", bising " .. bising .. ", " .. tostring(kualitas))
+  C.tick = 0
+  C.tickMaks = (C.durasiUs > 0 and math.floor(C.durasiUs / 1000000 * 25) or 0) + 8000
+  local function putaran()
+    C.tick = C.tick + 1
+    if C.tick > C.tickMaks then
+      catatLog("Pembersih dihentikan paksa (terlalu lama)")
+      bersihkanTutup(C)
+      pcall(function() hapus(C.out) end)
+      bicara("Pembersihan terlalu lama, dibatalkan.")
+      if lalu then lalu(false) end
+      return
+    end
+    local okL, errL = pcall(bersihLangkah, C)
+    if not okL then
+      catatLog("Pembersih gagal: " .. tostring(errL))
+      bersihkanTutup(C)
+      pcall(function() hapus(C.out) end)
+      bicara("Pembersihan gagal di tengah jalan.")
+      if lalu then lalu(false) end
+      return
+    end
+    if C.durasiUs > 0 then
+      local persen = math.floor(100 * (C.pts / 2 / C.sr) / (C.durasiUs / 1000000))
+      if persen >= (C.lapor or 0) + 45 and persen < 95 then
+        C.lapor = persen
+        bicara("Membersihkan, " .. persen .. " persen.")
+      end
+    end
+    if C.encEnd then
+      bersihkanTutup(C)
+      pcall(function() MediaScannerConnection.scanFile(service, String{ C.out }, nil, nil) end)
+      catatLog("Pembersih selesai: " .. File(C.out).getName() .. ", " .. C.outBytes .. " byte")
+      if lalu then lalu(true, C.out) end
+      return
+    end
+    REK.handler.postDelayed(Runnable{ run = putaran }, 8)
+  end
+  REK.handler.postDelayed(Runnable{ run = putaran }, 8)
+end
+
+-- Membersihkan dengan suara pemberitahuan + laporan ukuran.
+local function mulaiBersih(path, bising, kualitas, lalu, umumkan)
+  local asalUk = File(path).length()
+  bicara("Membersihkan, mohon tunggu sebentar.")
+  nanti(500, function()
+    bersihkanFile(path, bising, kualitas, function(ok, out)
+      if ok and out then
+        local t = "Selesai dirapikan, " .. File(out).getName()
+        if umumkan then
+          local uk = File(out).length()
+          t = t .. ", ukuran " .. formatUkuran(uk)
+          if asalUk > uk and asalUk > 0 then
+            t = t .. ", dari " .. formatUkuran(asalUk)
+          end
+        end
+        bicara(t .. ".")
+      end
+      if lalu then lalu(ok, out) end
+    end)
+  end)
+end
+
+-- Mencari rekaman yang belum punya pasangan "bersih".
+cariBelumRapi = function()
+  local hasil = {}
+  pcall(function()
+    local arr = File(FOLDER_REKAMAN).listFiles()
+    if not arr then return end
+    for i = 0, arr.length - 1 do
+      local f = arr[i]
+      if f.isFile() and f.length() > 8192 then
+        local nm = f.getName()
+        local ext = nm:match("(%.[^.]+)$")
+        ext = ext and ext:lower() or ""
+        local base = nm:gsub("%.[^.]+$", "")
+        local pp = f.getAbsolutePath()
+        if EKS_AUDIO[ext] and not base:match(" bersih$")
+            and not dilewati(pp) and not sudahBersih(pp) then
+          hasil[#hasil + 1] = pp
+        end
+      end
+    end
+  end)
+  return hasil
+end
+
+-- Merapikan daftar rekaman satu per satu.
+rapikanSemua = function(daftar, s, i)
+  i = i or 1
+  if i > #daftar then
+    bicara("Semua rekaman selesai dirapikan.")
+    return
+  end
+  local path = daftar[i]
+  local bising = TINGKAT[s.bising] or 2
+  bicara("Merapikan " .. i .. " dari " .. #daftar .. ".")
+  nanti(1500, function()
+    mulaiBersih(path, bising, s.rapiKualitas or "sedang", function()
+      rapikanSemua(daftar, s, i + 1)
+    end, false)
+  end)
+end
+
+-- Menawarkan merapikan satu rekaman (dipakai setelah rekam selesai).
+tawarkanRapi = function(path, s, lalu)
+  local bising = TINGKAT[s.bising] or 2
+  local kual = s.rapiKualitas or "sedang"
+  if s.rapi == "otomatis" then
+    mulaiBersih(path, bising, kual, lalu, true)
+    return
+  end
+  pilih("Rapikan rekaman ini sekarang?", {
+    "Ya, rapikan sekarang",
+    "Nanti saja, ingatkan lain kali",
+    "Jangan untuk rekaman ini",
+  }, function(i)
+    if i == 1 then
+      mulaiBersih(path, bising, kual, lalu, true)
+    elseif i == 3 then
+      tandaiLewati(path)
+      bicara("Baik, rekaman ini tidak ditawarkan lagi.")
+      if lalu then lalu(false) end
+    else
+      if lalu then lalu(false) end
+    end
+  end)
 end
 
 -- =====================================================
@@ -2702,6 +3055,27 @@ bukaPengaturan = function()
 
   ids.bPanduan.onClick = function() bukaPanduan() end
 
+  ids.bRapikan.onClick = function()
+    if REK.aktif then
+      bicara("Merapikan hanya bisa saat tidak merekam.")
+      return
+    end
+    ambilCentang()
+    pcall(simpanSetelan, s)
+    local belum = cariBelumRapi()
+    if #belum == 0 then
+      bicara("Tidak ada rekaman yang belum dirapikan.")
+      return
+    end
+    d.hide()
+    pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
+      "Rapikan semua sekarang",
+      "Batal",
+    }, function(i)
+      if i == 1 then rapikanSemua(belum, s) end
+    end)
+  end
+
   ids.bTesSuara.onClick = function()
     ambilCentang()
     local contoh = "Ini contoh suara pemberitahuan Perekam Suara Jieshuo."
@@ -2939,6 +3313,19 @@ local function utama()
       if i == 1 then bukaPanduan() end
     end)
     return
+  end
+  -- Jaring pengaman: ingatkan rekaman yang belum dirapikan
+  if s.rapiPindai == "1" and s.rapi ~= "jangan" then
+    local belum = cariBelumRapi()
+    if #belum > 0 then
+      pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
+        "Mulai rekam sekarang",
+        "Rapikan " .. #belum .. " rekaman itu dulu",
+      }, function(i)
+        if i == 2 then rapikanSemua(belum, s) else mulaiRekam(s, false) end
+      end)
+      return
+    end
   end
   mulaiRekam(s, false)
 end
