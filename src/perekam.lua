@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.7
+-- Perekam Suara Jieshuo versi 3.8
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.7"
+local VERSI = "3.8"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 10
+local NOMOR_PENGOLAH_MIN = 11
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -88,10 +88,21 @@ local function bicara(teks)
   pcall(function() service.asyncSpeak(teks) end)
 end
 
+local GETAR_MS, GETAR_AMP = 230, 255
+local function aturGetar(s)
+  local peta = { sedang = { 150, 160 }, kuat = { 230, 255 }, lebihkuat = { 450, 255 } }
+  local m = peta[(s and s.getarKuat) or "kuat"] or peta.kuat
+  GETAR_MS, GETAR_AMP = m[1], m[2]
+end
 local function getar()
   pcall(function()
     local v = service.getSystemService(Context.VIBRATOR_SERVICE)
-    if v.hasVibrator() then v.vibrate(100) end
+    if not v or not v.hasVibrator() then return end
+    -- Android 8+ pakai VibrationEffect agar bisa amplitudo penuh (lebih terasa)
+    local ok = pcall(function()
+      v.vibrate(VibrationEffect.createOneShot(GETAR_MS, GETAR_AMP))
+    end)
+    if not ok then pcall(function() v.vibrate(GETAR_MS) end) end
   end)
 end
 
@@ -215,6 +226,7 @@ local AWAL = {
   kunciKuat = "halus", kunciTempat = "",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
+  getarKuat = "kuat",
   -- Suara pemberitahuan
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
   ttsSuaraNama = "Otomatis, bahasa Indonesia", ttsCepat = "1.0", ttsNada = "1.0", ttsVolume = "1.0", ttsJalur = "media",
@@ -223,7 +235,7 @@ local URUTAN = { "format", "kualitas", "mik", "saluran", "batas", "ns", "agc", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "kunciKuat", "kunciTempat",
-  "rapi", "rapiKualitas", "rapiPindai",
+  "rapi", "rapiKualitas", "rapiPindai", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
 -- Gaya suara siap pakai
@@ -282,6 +294,8 @@ local PILIHAN = {
     label = { "Tanya dulu setiap selesai", "Otomatis langsung dirapikan", "Jangan tawarkan" } },
   { kunci = "rapiKualitas", judul = "Kualitas hasil rapi", nilai = { "hemat", "sedang", "jernih" },
     label = { "Hemat, file paling kecil", "Sedang, bagus untuk ceramah", "Jernih, file sedikit lebih besar" } },
+  { kunci = "getarKuat", judul = "Kekuatan getar", nilai = { "sedang", "kuat", "lebihkuat" },
+    label = { "Sedang", "Kuat", "Lebih kuat" } },
   { kunci = "ttsMesin", judul = "Mesin suara", dinamis = true },
   { kunci = "ttsSuara", judul = "Jenis suara", dinamis = true },
   { kunci = "ttsCepat", judul = "Kecepatan suara", nilai = { "0.6", "0.8", "1.0", "1.25", "1.5", "2.0" },
@@ -325,6 +339,7 @@ local TAMPILAN = {
   { "centang", "telepon", "Jeda otomatis saat ada telepon" },
   { "centang", "bagikan", "Bagikan setelah selesai" },
   { "centang", "suara", "Suara dan getar saat mulai dan berhenti" },
+  { "pilih", "getarKuat" },
   { "centang", "bacakan", "Bacakan durasi dan ukuran file saat selesai" },
   { "centang", "pengingat", "Pengingat tiap 15 menit" },
   { "centang", "nama", "Beri nama saat selesai" },
@@ -1562,6 +1577,7 @@ end
 
 mulaiRekam = function(s, modeTes)
   if REK.aktif then return end
+  aturGetar(s)
   if not REK.handler then REK.handler = Handler(Looper.getMainLooper()) end
   local ch = (s.saluran == "stereo" or s.duamik == "1") and 2 or 1
   local R = {
@@ -2299,7 +2315,7 @@ local function bersihLangkah(C)
 end
 
 -- Membersihkan satu berkas. 'lalu(ok, pathHasil)' dipanggil saat selesai.
-local function bersihkanFile(path, bising, kualitas, lalu)
+local function bersihkanFile(path, bising, deru, kualitas, lalu)
   local kelas = muatKelasPengolah()
   if not kelas then
     bicara("Pengolah suara belum terunduh, tidak bisa merapikan. Periksa internet.")
@@ -2326,7 +2342,7 @@ local function bersihkanFile(path, bising, kualitas, lalu)
     C.dec.configure(fmt, nil, nil, 0)
     C.dec.start()
     C.p = kelas.newInstance()
-    C.pb = C.p.buatPembersih(C.sr, bising)
+    C.pb = C.p.buatPembersih(C.sr, bising, deru or 1)
     C.out = pathBersih(path)
     local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
     local efmt = MediaFormat.createAudioFormat("audio/mp4a-latm", C.sr, 1)
@@ -2392,11 +2408,11 @@ local function bersihkanFile(path, bising, kualitas, lalu)
 end
 
 -- Membersihkan dengan suara pemberitahuan + laporan ukuran.
-local function mulaiBersih(path, bising, kualitas, lalu, umumkan)
+local function mulaiBersih(path, bising, deru, kualitas, lalu, umumkan)
   local asalUk = File(path).length()
   bicara("Membersihkan, mohon tunggu sebentar.")
   nanti(500, function()
-    bersihkanFile(path, bising, kualitas, function(ok, out)
+    bersihkanFile(path, bising, deru, kualitas, function(ok, out)
       if ok and out then
         local t = "Selesai dirapikan, " .. File(out).getName()
         if umumkan then
@@ -2407,6 +2423,20 @@ local function mulaiBersih(path, bising, kualitas, lalu, umumkan)
           end
         end
         bicara(t .. ".")
+        -- Tawaran berbagi hasil bersih (WhatsApp dan aplikasi lain)
+        if umumkan then
+          nanti(1200, function()
+            pilih("Bagikan hasil bersih sekarang?", {
+              "Ya, bagikan",
+              "Tidak",
+            }, function(j)
+              if j == 1 then
+                local okB = pcall(function() service.shareFile(out) end)
+                if not okB then bicara("Maaf, berbagi gagal dibuka.") end
+              end
+            end)
+          end)
+        end
       end
       if lalu then lalu(ok, out) end
     end)
@@ -2446,9 +2476,10 @@ rapikanSemua = function(daftar, s, i)
   end
   local path = daftar[i]
   local bising = TINGKAT[s.bising] or 2
+  local deru = TINGKAT2[s.dengung] or 1
   bicara("Merapikan " .. i .. " dari " .. #daftar .. ".")
   nanti(1500, function()
-    mulaiBersih(path, bising, s.rapiKualitas or "sedang", function()
+    mulaiBersih(path, bising, deru, s.rapiKualitas or "sedang", function()
       rapikanSemua(daftar, s, i + 1)
     end, false)
   end)
@@ -2457,9 +2488,10 @@ end
 -- Menawarkan merapikan satu rekaman (dipakai setelah rekam selesai).
 tawarkanRapi = function(path, s, lalu)
   local bising = TINGKAT[s.bising] or 2
+  local deru = TINGKAT2[s.dengung] or 1
   local kual = s.rapiKualitas or "sedang"
   if s.rapi == "otomatis" then
-    mulaiBersih(path, bising, kual, lalu, true)
+    mulaiBersih(path, bising, deru, kual, lalu, true)
     return
   end
   pilih("Rapikan rekaman ini sekarang?", {
@@ -2468,7 +2500,7 @@ tawarkanRapi = function(path, s, lalu)
     "Jangan untuk rekaman ini",
   }, function(i)
     if i == 1 then
-      mulaiBersih(path, bising, kual, lalu, true)
+      mulaiBersih(path, bising, deru, kual, lalu, true)
     elseif i == 3 then
       tandaiLewati(path)
       bicara("Baik, rekaman ini tidak ditawarkan lagi.")
