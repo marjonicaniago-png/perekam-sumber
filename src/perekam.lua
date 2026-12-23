@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.6
+-- Perekam Suara Jieshuo versi 3.7
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.6"
+local VERSI = "3.7"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -2260,7 +2260,6 @@ local function bersihLangkah(C)
     local ib = C.enc.getInputBuffer(iidx)
     ib.clear()
     local cap = math.min(ib.remaining(), 16384)
-    if C.mono.length < cap then C.mono = byte[cap] end
     local got = C.pb.ambil(C.mono, cap)
     if got <= 0 then C.enc.queueInputBuffer(iidx, 0, 0, 0, 0); break end
     ib.put(C.mono, 0, got)
