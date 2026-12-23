@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.4.1
+-- Perekam Suara Jieshuo versi 3.5
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.4.1"
+local VERSI = "3.5"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 8
+local NOMOR_PENGOLAH_MIN = 9
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -204,7 +204,7 @@ end
 -- =====================================================
 local AWAL = {
   format = "m4a", kualitas = "tinggi", mik = "otomatis", saluran = "mono", batas = "0",
-  ns = "1", agc = "1", aec = "0", peringatan = "1", telepon = "1",
+  ns = "1", agc = "0", aec = "0", peringatan = "1", telepon = "1",
   bagikan = "0", suara = "1", bacakan = "1", pengingat = "0", nama = "0",
   -- Pengolah suara (awal = gaya Kajian di masjid)
   olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", jelas = "sedang", bass = "-2",
@@ -753,9 +753,12 @@ end
 local function bacaTempat()
   local daftar = {}
   for baris in (bacaTeks(FILE_TEMPAT) or ""):gmatch("[^\n]+") do
-    local nama, lat, lon, db = baris:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
-    if nama then
-      daftar[#daftar + 1] = { nama = nama, lat = tonumber(lat), lon = tonumber(lon), db = db }
+    local f = {}
+    for bagian in (baris .. "|"):gmatch("([^|]*)|") do f[#f + 1] = bagian end
+    if f[4] then
+      local kosong = function(v) return (v and v ~= "") and v or nil end
+      daftar[#daftar + 1] = { nama = f[1], lat = tonumber(f[2]), lon = tonumber(f[3]), db = f[4],
+        bising = kosong(f[5]), dengung = kosong(f[6]), jelas = kosong(f[7]) }
     end
   end
   return daftar
@@ -765,7 +768,8 @@ local function simpanTempat(daftar)
   local t = {}
   for _, x in ipairs(daftar) do
     t[#t + 1] = (x.nama:gsub("[|\n]", " ")) .. "|" .. (x.lat and string.format("%.6f", x.lat) or "") .. "|" ..
-      (x.lon and string.format("%.6f", x.lon) or "") .. "|" .. tostring(x.db)
+      (x.lon and string.format("%.6f", x.lon) or "") .. "|" .. tostring(x.db) .. "|" ..
+      (x.bising or "") .. "|" .. (x.dengung or "") .. "|" .. (x.jelas or "")
   end
   tulisTeks(FILE_TEMPAT, table.concat(t, "\n") .. "\n", false)
 end
@@ -829,6 +833,12 @@ local function tentukanPengunci(s, R)
       else
         s2.kunciDb = t.db
         R.infoKunci = "Memakai kalibrasi " .. t.nama
+      end
+      if t.bising or t.dengung or t.jelas then
+        s2.gaya = "sendiri"
+        if t.bising then s2.bising = t.bising end
+        if t.dengung then s2.dengung = t.dengung end
+        if t.jelas then s2.jelas = t.jelas end
       end
     else
       s2.kunci = "otomatis"
@@ -1812,26 +1822,28 @@ local function persentil(t, p)
   return c[math.max(1, math.ceil(#c * p))]
 end
 
--- Menyimpan hasil kalibrasi (angka batas atau "otomatis") untuk sebuah tempat
-local function simpanKalibrasiTempat(nilaiDb, lalu)
+-- Menyimpan hasil kalibrasi (angka batas atau "otomatis") + profil setelan untuk sebuah tempat
+local function simpanKalibrasiTempat(nilaiDb, profil, lalu)
   local lat, lon, alasan = lokasiSekarang()
   local daftar = bacaTempat()
   local iDekat = lat and cariTempat(daftar, lat, lon) or nil
   local function tulis(nama)
     nama = (nama or ""):gsub("[|\n]", " "):gsub("^%s+", ""):gsub("%s+$", "")
     if nama == "" then nama = "Tempat " .. (#daftar + 1) end
-    if iDekat then
-      daftar[iDekat].db = nilaiDb
-      daftar[iDekat].nama = nama
-    else
-      daftar[#daftar + 1] = { nama = nama, lat = lat, lon = lon, db = nilaiDb }
-    end
+    local rec
+    if iDekat then rec = daftar[iDekat] else rec = { }; daftar[#daftar + 1] = rec end
+    rec.nama = nama; rec.lat = lat; rec.lon = lon; rec.db = nilaiDb
+    if profil then rec.bising = profil.bising; rec.dengung = profil.dengung; rec.jelas = profil.jelas end
     pcall(simpanTempat, daftar)
     local st = muatSetelan()
     st.kunci = "kalibrasi"
     if nilaiDb ~= "otomatis" then st.kunciDb = nilaiDb end
     st.kunciTempat = nama
     st.olah = "1"
+    if profil then
+      st.gaya = "sendiri"
+      st.bising = profil.bising; st.dengung = profil.dengung; st.jelas = profil.jelas
+    end
     pcall(simpanSetelan, st)
     catatLog("Kalibrasi disimpan untuk sebuah tempat" .. (lat and ", dengan lokasi" or ", tanpa lokasi (" .. tostring(alasan) .. ")"))
     local info = ""
@@ -1858,9 +1870,52 @@ local function simpanKalibrasiTempat(nilaiDb, lalu)
   d.show()
 end
 
+-- Membaca potongan byte mentah dari file WAV, untuk analisa frekuensi
+local function segBytes(path, ch, fromSec, toSec)
+  local bpf = 2 * ch
+  local raf = RandomAccessFile(path, "r")
+  raf.seek(44 + math.floor(fromSec * SAMPLE_RATE) * bpf)
+  local len = math.floor((toSec - fromSec) * SAMPLE_RATE) * bpf
+  local buf = byte[len]
+  local n = raf.read(buf, 0, len)
+  raf.close()
+  return buf, (n and n > 0) and n or 0
+end
+
+-- Kalibrasi pintar: dengarkan tempat (mentah) lalu pilih setelan yang cocok
+local function analisaProfil(R)
+  if not R.olah or not File(FILE_TES).exists() then return nil end
+  local ch = R.chRaf or 1
+  local ok, profil, desc = pcall(function()
+    local dBuf, dN = segBytes(FILE_TES, ch, 0.8, 2.8)
+    local sBuf, sN = segBytes(FILE_TES, ch, 3.5, 9.5)
+    if dN < 2000 or sN < 2000 then return nil end
+    local nAll  = R.olah.bandDb(dBuf, dN, SAMPLE_RATE, ch, 20, 16000)
+    local nLow  = R.olah.bandDb(dBuf, dN, SAMPLE_RATE, ch, 80, 300)
+    local nHigh = R.olah.bandDb(dBuf, dN, SAMPLE_RATE, ch, 1500, 6000)
+    local vLow  = R.olah.bandDb(sBuf, sN, SAMPLE_RATE, ch, 160, 500)
+    local vPres = R.olah.bandDb(sBuf, sN, SAMPLE_RATE, ch, 2000, 4000)
+    local bising = nAll > -40 and "kuat" or (nAll > -50 and "sedang" or "ringan")
+    local dengung = (nLow - nHigh) > 12 and "kuat" or "ringan"
+    local selPres = vLow - vPres
+    local jelas = selPres > 16 and "kuat" or (selPres > 8 and "sedang" or "mati")
+    catatLog(string.format("Kalibrasi pintar: bising %.0f dB (rendah %.0f, tinggi %.0f), suara rendah %.0f presence %.0f. Pilih peredam %s, gemuruh %s, penjernih %s",
+      nAll, nLow, nHigh, vLow, vPres, bising, dengung, jelas))
+    local ramai = nAll > -40 and "Tempat ramai" or (nAll > -50 and "Tempat agak ramai" or "Tempat cukup tenang")
+    local gem = dengung == "kuat" and "banyak gemuruh rendah" or "bising cukup rata"
+    local terang = jelas == "kuat" and "suara agak ngebas" or (jelas == "sedang" and "suara normal" or "suara sudah terang")
+    local d = ramai .. ", " .. gem .. ", " .. terang ..
+      ". Saya setel peredam " .. bising .. ", pemotong gemuruh " .. dengung .. ", penjernih " .. jelas .. "."
+    return { bising = bising, dengung = dengung, jelas = jelas }, d
+  end)
+  if ok and profil then return profil, desc end
+  return nil
+end
+
 local function selesaiKalibrasi(R)
   local pakaiOlah = R.rafOlah ~= nil and File(FILE_TES_OLAH).exists()
   local ok, lv = pcall(bacaTingkat, pakaiOlah and FILE_TES_OLAH or FILE_TES, pakaiOlah and R.ch or R.chRaf)
+  local profil, descProfil = analisaProfil(R)
   hapus(FILE_TES)
   hapus(FILE_TES_OLAH)
   local diam, ucap = {}, {}
@@ -1890,8 +1945,9 @@ local function selesaiKalibrasi(R)
 
   local function berhasil(catatan)
     REK.kalGagal = 0
-    simpanKalibrasiTempat(teksBatas, function(info)
-      kePengaturan(string.format("Kalibrasi berhasil. Pengunci disetel ke %.0f dB. ", batas) .. info .. (catatan or ""), 9000)
+    simpanKalibrasiTempat(teksBatas, profil, function(info)
+      local extra = descProfil and (" " .. descProfil) or ""
+      kePengaturan(string.format("Kalibrasi berhasil. Pengunci disetel ke %.0f dB.", batas) .. extra .. " " .. info .. (catatan or ""), 12000)
     end)
   end
 
@@ -1908,8 +1964,9 @@ local function selesaiKalibrasi(R)
           nanti(4000, function() mulaiRekam(muatSetelan(), "kal") end)
         elseif i == 2 then
           REK.kalGagal = 0
-          simpanKalibrasiTempat("otomatis", function(info)
-            kePengaturan("Pengunci otomatis dipakai untuk tempat ini. " .. info, 7000)
+          simpanKalibrasiTempat("otomatis", profil, function(info)
+            local extra = descProfil and (" " .. descProfil) or ""
+            kePengaturan("Pengunci otomatis dipakai untuk tempat ini." .. extra .. " " .. info, 10000)
           end)
         else
           bukaPengaturan()
