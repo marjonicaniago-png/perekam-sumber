@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.3"
+local VERSI = "3.4"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 7
+local NOMOR_PENGOLAH_MIN = 8
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -207,7 +207,7 @@ local AWAL = {
   ns = "1", agc = "1", aec = "0", peringatan = "1", telepon = "1",
   bagikan = "0", suara = "1", bacakan = "1", pengingat = "0", nama = "0",
   -- Pengolah suara (awal = gaya Kajian di masjid)
-  olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", bass = "-2",
+  olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", jelas = "sedang", bass = "-2",
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "",
@@ -217,18 +217,18 @@ local AWAL = {
 }
 local URUTAN = { "format", "kualitas", "mik", "saluran", "batas", "ns", "agc", "aec",
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
-  "olah", "gaya", "bising", "dengung", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
+  "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "kunciKuat", "kunciTempat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
 -- Gaya suara siap pakai
 local GAYA = {
-  kajian = { bising = "sedang", dengung = "ringan", bass = "-2", treble = "0", desis = "ringan", ratakan = "1", penguat = "0" },
-  ruangan = { bising = "ringan", dengung = "ringan", bass = "0", treble = "0", desis = "ringan", ratakan = "1", penguat = "0" },
-  wawancara = { bising = "ringan", dengung = "ringan", bass = "0", treble = "2", desis = "ringan", ratakan = "1", penguat = "0" },
-  nasyid = { bising = "mati", dengung = "ringan", bass = "2", treble = "0", desis = "mati", ratakan = "0", penguat = "0" },
+  kajian = { bising = "sedang", dengung = "kuat", jelas = "sedang", bass = "-2", treble = "0", desis = "ringan", ratakan = "1", penguat = "0" },
+  ruangan = { bising = "ringan", dengung = "ringan", jelas = "sedang", bass = "0", treble = "0", desis = "ringan", ratakan = "1", penguat = "0" },
+  wawancara = { bising = "ringan", dengung = "ringan", jelas = "kuat", bass = "0", treble = "2", desis = "ringan", ratakan = "1", penguat = "0" },
+  nasyid = { bising = "mati", dengung = "ringan", jelas = "mati", bass = "2", treble = "0", desis = "mati", ratakan = "0", penguat = "0" },
 }
-local KUNCI_GAYA = { bising = true, dengung = true, bass = true, treble = true, desis = true, ratakan = true, penguat = true }
+local KUNCI_GAYA = { bising = true, dengung = true, jelas = true, bass = true, treble = true, desis = true, ratakan = true, penguat = true }
 
 local TINGKAT = { mati = 0, ringan = 1, sedang = 2, kuat = 3 }
 local TINGKAT2 = { mati = 0, ringan = 1, kuat = 2 }
@@ -251,7 +251,9 @@ local PILIHAN = {
   { kunci = "bising", judul = "Penghilang bising cerdas", nilai = { "mati", "ringan", "sedang", "kuat" },
     label = { "Mati", "Ringan", "Sedang", "Kuat" } },
   { kunci = "dengung", judul = "Penyaring dengung dan angin", nilai = { "mati", "ringan", "kuat" },
-    label = { "Mati", "Ringan", "Kuat" } },
+    label = { "Mati", "Ringan", "Kuat, memotong gemuruh jalan lebih dalam" } },
+  { kunci = "jelas", judul = "Penjernih suara", nilai = { "mati", "sedang", "kuat" },
+    label = { "Mati", "Sedang, suara lebih terang", "Kuat, paling terang dan tegas" } },
   { kunci = "bass", judul = "Bass", nilai = { "-6", "-4", "-2", "0", "2", "4", "6" },
     label = { "Minus 6, jauh lebih ringan", "Minus 4", "Minus 2, sedikit lebih ringan", "0, normal",
       "Plus 2, sedikit lebih tebal", "Plus 4", "Plus 6, jauh lebih tebal" } },
@@ -297,7 +299,7 @@ local TAMPILAN = {
   { "centang", "aec", "Peredam gema bawaan HP" },
   { "judul", "Bagian pengolah suara" },
   { "centang", "olah", "Aktifkan pengolah suara" },
-  { "pilih", "gaya" }, { "pilih", "bising" }, { "pilih", "dengung" }, { "pilih", "bass" }, { "pilih", "treble" },
+  { "pilih", "gaya" }, { "pilih", "bising" }, { "pilih", "dengung" }, { "pilih", "jelas" }, { "pilih", "bass" }, { "pilih", "treble" },
   { "pilih", "desis" }, { "pilih", "imbang" }, { "pilih", "penguat" },
   { "centang", "ratakan", "Penyamaan volume, supaya suara tidak pecah" },
   { "centang", "fade", "Fade masuk dan keluar" },
@@ -667,6 +669,7 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("ch", ch)
   atur("bising", TINGKAT[s.bising] or 0)
   atur("dengung", TINGKAT2[s.dengung] or 0)
+  atur("jelas", ({ mati = 0, sedang = 1, kuat = 2 })[s.jelas] or 0)
   atur("bass", s.bass)
   atur("treble", s.treble)
   atur("desis", TINGKAT2[s.desis] or 0)
