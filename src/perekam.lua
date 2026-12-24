@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.10
+-- Perekam Suara Jieshuo versi 3.11
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.10"
+local VERSI = "3.11"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -72,7 +72,7 @@ local CTX = this or service
 REK = REK or { aktif = false }
 
 local berhentiSimpan, bukaPengaturan, mulaiRekam, pilih
-local tawarkanRapi, cariBelumRapi, rapikanSemua
+local tawarkanRapi, cariBelumRapi, rapikanSemua, cobaMikrofon
 
 -- =====================================================
 -- ALAT BANTU
@@ -216,7 +216,7 @@ end
 -- PENGATURAN
 -- =====================================================
 local AWAL = {
-  format = "m4a", kualitas = "tinggi", mik = "otomatis", saluran = "mono", batas = "0",
+  format = "m4a", kualitas = "tinggi", mik = "otomatis", mikSumber = "otomatis", saluran = "mono", batas = "0",
   ns = "1", agc = "0", aec = "0", peringatan = "1", telepon = "1",
   bagikan = "0", suara = "1", bacakan = "1", pengingat = "0", nama = "0",
   -- Pengolah suara (awal = gaya Kajian di masjid)
@@ -232,7 +232,7 @@ local AWAL = {
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
   ttsSuaraNama = "Otomatis, bahasa Indonesia", ttsCepat = "1.0", ttsNada = "1.0", ttsVolume = "1.0", ttsJalur = "media",
 }
-local URUTAN = { "format", "kualitas", "mik", "saluran", "batas", "ns", "agc", "aec",
+local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "ns", "agc", "aec",
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
@@ -259,6 +259,9 @@ local PILIHAN = {
   { kunci = "mik", judul = "Mikrofon", nilai = { "otomatis", "bawah", "atas", "mentah" },
     label = { "Otomatis, pakai mikrofon kabel atau USB jika tersambung", "Mikrofon bawah", "Mikrofon atas",
       "Mentah, tanpa olahan HP, paling alami" } },
+  { kunci = "mikSumber", judul = "Sumber mikrofon", nilai = { "otomatis", "hp", "eksternal", "bluetooth" },
+    label = { "Otomatis, eksternal jika terpasang", "Mik HP", "Mik eksternal, kabel atau USB nirkabel",
+      "Mik Bluetooth, kualitas sempit, darurat saja" } },
   { kunci = "saluran", judul = "Saluran", nilai = { "mono", "stereo" },
     label = { "Mono", "Stereo" } },
   { kunci = "batas", judul = "Berhenti otomatis", nilai = { "0", "30", "60", "120", "180" },
@@ -323,7 +326,8 @@ local TAMPILAN = {
   { "tombol", "bKalibrasi", "Kalibrasi pengunci suara dekat, 10 detik" },
   { "tombol", "bTempat", "Tempat kalibrasi tersimpan" },
   { "judul", "Bagian perekaman" },
-  { "pilih", "format" }, { "pilih", "kualitas" }, { "pilih", "mik" }, { "pilih", "saluran" }, { "pilih", "batas" },
+  { "pilih", "format" }, { "pilih", "kualitas" }, { "pilih", "mik" }, { "pilih", "mikSumber" }, { "pilih", "saluran" }, { "pilih", "batas" },
+  { "tombol", "bCobaMik", "Coba mikrofon, rekam 5 detik lalu putar ulang" },
   { "centang", "ns", "Penghilang bising bawaan HP" },
   { "centang", "agc", "Penguat suara otomatis bawaan HP" },
   { "centang", "aec", "Peredam gema bawaan HP" },
@@ -898,7 +902,7 @@ local function jenisEarphone(am)
     for _, d in ipairs(luajava.astable(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))) do
       local t = bulat(d.getType())
       if t == 3 or t == 4 or t == 22 or t == 11 then hasil = "kabel" end
-      if (t == 8 or t == 26) and not hasil then hasil = "Bluetooth" end
+      if (t == 8 or t == 26 or t == 7 or t == 27) and not hasil then hasil = "Bluetooth" end
     end
   end)
   return hasil
@@ -925,32 +929,19 @@ local function aturDengar(R, now)
         local cfg = R.chIn == 2 and AudioFormat.CHANNEL_OUT_STEREO or AudioFormat.CHANNEL_OUT_MONO
         local minB = AudioTrack.getMinBufferSize(R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT)
         local tk = JEDA_DENGAR[R.s.jedaDengar] or JEDA_DENGAR["5"]
-        local target = tk.ms > 0 and (R.sr * R.chIn * 2 * tk.ms // 1000) or 0
+        local target = R.sr * R.chIn * 2 * tk.ms // 1000
         local besar = math.max(minB, target)
-        -- Coba AudioTrack.Builder dengan mode latensi rendah (Android 8+), jatuh ke cara lama bila gagal
-        local dibuat = pcall(function()
-          local AA = luajava.bindClass("android.media.AudioAttributes$Builder")
-          local AF = luajava.bindClass("android.media.AudioFormat$Builder")
-          local TB = luajava.bindClass("android.media.AudioTrack$Builder")
-          local attr = AA().setUsage(1).setContentType(1).build()
-          local fmt = AF().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(R.sr).setChannelMask(cfg).build()
-          local b = TB().setAudioAttributes(attr).setAudioFormat(fmt)
-            .setBufferSizeInBytes(besar).setTransferMode(AudioTrack.MODE_STREAM)
-          R.trackDengar = b.build()
-        end)
-        if not dibuat or not R.trackDengar then
-          R.trackDengar = AudioTrack(AudioManager.STREAM_MUSIC, R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT, besar, AudioTrack.MODE_STREAM)
-        end
+        -- Cara lama (STREAM_MUSIC) yang terbukti berbunyi; latensi diatur lewat ukuran penyangga.
+        R.trackDengar = AudioTrack(AudioManager.STREAM_MUSIC, R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT, besar, AudioTrack.MODE_STREAM)
         R.trackDengar.setVolume(R.dengarVol)
-        local nyata = besar
-        pcall(function() nyata = R.trackDengar.getBufferSizeInFrames() * R.chIn * 2 end)
-        R.trackDengarBesar = nyata
+        R.trackDengarBesar = besar
       end
       R.trackDengar.flush()
       R.trackDengar.play()
     end)
     if ok then
       R.dengarAktif = true
+      R.dengarPeringatan = false
       if R.olah then pcall(function() R.olah.kosongkanMonitor() end) end
       local jeda = bulat(R.trackDengarBesar * 1000 / (R.sr * R.chIn * 2)) + 55 + (jenis == "Bluetooth" and 200 or 0)
       catatLog("Dengar langsung aktif lewat earphone " .. jenis .. ", tingkat " .. tostring(R.s.jedaDengar) .. ", perkiraan jeda " .. jeda .. " milidetik")
@@ -966,6 +957,13 @@ local function aturDengar(R, now)
     pcall(function() R.trackDengar.pause() end)
     pcall(function() R.trackDengar.flush() end)
     catatLog("Earphone terputus, dengar langsung berhenti. Rekaman tetap berjalan.")
+  elseif not jenis and not R.dengarAktif and not R.dengarPeringatan then
+    -- Dengar langsung dinyalakan tapi tidak ada earphone keluaran: beri tahu, jangan biarkan sunyi
+    R.dengarPeringatan = true
+    catatLog("Dengar langsung menyala tapi earphone tidak terdeteksi")
+    if R.s.suara == "1" then
+      bicara("Earphone tidak terdeteksi, mungkin baterai habis atau belum tersambung. Dengar langsung mati, rekaman tetap jalan.")
+    end
   end
 end
 
@@ -1030,8 +1028,13 @@ local function nilaiDetik(R)
   if R.puncak == 0 then R.detikNol = R.detikNol + 1 else R.detikNol = 0 end
   if R.detikNol >= 3 and now - R.bisuTerakhir > 30000 then
     R.bisuTerakhir = now
-    catatLog("Peringatan: mikrofon tidak menangkap suara (3 detik sunyi total)")
-    bicara("Peringatan, mikrofon tidak menangkap suara. Periksa akses mikrofon, atau tutup aplikasi lain yang memakai mikrofon.")
+    if R.mikLuar or R.mikMinta == "eksternal" or R.mikMinta == "bluetooth" then
+      catatLog("Peringatan: mik eksternal/Bluetooth tidak menangkap suara (3 detik sunyi)")
+      bicara("Mik eksternal tidak ada suara. Periksa baterai, sambungan, atau colokannya.")
+    else
+      catatLog("Peringatan: mikrofon tidak menangkap suara (3 detik sunyi total)")
+      bicara("Peringatan, mikrofon tidak menangkap suara. Periksa akses mikrofon, atau tutup aplikasi lain yang memakai mikrofon.")
+    end
   end
   if R.s.peringatan == "1" and not R.tes and not terjeda then
     if R.puncak > 0 and R.puncak < 700 then
@@ -1320,6 +1323,13 @@ local function hentikanMesin(R)
   end
   pcall(function() R.rec.stop() end)
   pcall(function() R.rec.release() end)
+  if R.btSco then
+    pcall(function()
+      local am = service.getSystemService(Context.AUDIO_SERVICE)
+      am.setBluetoothScoOn(false); am.stopBluetoothSco()
+    end)
+    R.btSco = nil
+  end
   for _, e in ipairs(R.efek or {}) do
     pcall(function() e.release() end)
   end
@@ -1497,6 +1507,15 @@ local function siapkan(R, s, modeTes)
       R.infoMentah = "Mikrofon mentah tidak didukung HP ini, memakai mikrofon biasa"
     end
   end
+  if s.mikSumber == "bluetooth" then
+    -- Mik Bluetooth butuh mode telepon (SCO); kualitasnya sempit
+    sumber = MediaRecorder.AudioSource.VOICE_COMMUNICATION
+    pcall(function()
+      local am = service.getSystemService(Context.AUDIO_SERVICE)
+      am.startBluetoothSco(); am.setBluetoothScoOn(true)
+    end)
+    R.btSco = true
+  end
   local chCfg = (R.chIn == 2) and AudioFormat.CHANNEL_IN_STEREO or AudioFormat.CHANNEL_IN_MONO
   local minBuf = AudioRecord.getMinBufferSize(R.sr, chCfg, AudioFormat.ENCODING_PCM_16BIT)
   if minBuf <= 0 then error("Pengaturan mikrofon ini tidak didukung HP") end
@@ -1506,25 +1525,36 @@ local function siapkan(R, s, modeTes)
     error("Mikrofon tidak bisa dibuka. Mungkin sedang dipakai aplikasi lain, atau izin mikrofon belum diberikan")
   end
 
-  -- Pilih perangkat mikrofon
+  -- Pilih perangkat mikrofon menurut Sumber mikrofon
+  R.mikMinta = s.mikSumber or "otomatis"
   pcall(function()
     local am = service.getSystemService(Context.AUDIO_SERVICE)
     local daftar = luajava.astable(am.getDevices(AudioManager.GET_DEVICES_INPUTS))
-    local luar, dalam
+    local luar, dalam, bt
     for _, d in ipairs(daftar) do
-      local t = d.getType()
+      local t = bulat(d.getType())
       if t == AudioDeviceInfo.TYPE_WIRED_HEADSET or t == AudioDeviceInfo.TYPE_USB_DEVICE
-        or t == AudioDeviceInfo.TYPE_USB_HEADSET then
+        or t == AudioDeviceInfo.TYPE_USB_HEADSET or t == 12 then
         luar = luar or d
       elseif t == AudioDeviceInfo.TYPE_BUILTIN_MIC then
         dalam = dalam or d
+      elseif t == 7 then
+        bt = bt or d
       end
     end
-    if s.mik == "otomatis" and luar then
-      R.rec.setPreferredDevice(luar)
-      R.mikLuar = true
-    elseif s.mik ~= "otomatis" and dalam then
-      R.rec.setPreferredDevice(dalam)
+    local pilih
+    if R.mikMinta == "hp" then
+      pilih = dalam
+    elseif R.mikMinta == "eksternal" then
+      if luar then pilih = luar else R.mikKosong = "eksternal"; pilih = dalam end
+    elseif R.mikMinta == "bluetooth" then
+      if bt then pilih = bt else pilih = nil end  -- biar SCO yang mengarahkan; pengumuman nanti yang benar
+    else -- otomatis
+      pilih = luar or dalam
+    end
+    if pilih then
+      R.rec.setPreferredDevice(pilih)
+      R.mikLuar = (luar ~= nil and pilih == luar)
     end
   end)
 
@@ -1606,6 +1636,20 @@ local function siapkan(R, s, modeTes)
     error("Mikrofon menolak merekam. Mungkin sedang dipakai aplikasi lain")
   end
 
+  -- Catat mik yang benar-benar dipakai, dibaca dari jalur Android (bukan tebakan)
+  if not R.tes then
+    pcall(function()
+      local d = R.rec.getRoutedDevice()
+      if d then
+        local t = bulat(d.getType())
+        if t == 3 or t == 4 or t == 11 or t == 12 or t == 22 then R.mikNyata = "mik eksternal"
+        elseif t == 7 then R.mikNyata = "mik Bluetooth"
+        else R.mikNyata = "mik HP" end
+      end
+    end)
+    catatLog("Mik aktif saat merekam: " .. tostring(R.mikNyata or "?") .. " (diminta " .. tostring(R.mikMinta) .. ")")
+  end
+
   -- Tetap merekam saat layar mati
   pcall(function()
     local pm = service.getSystemService(Context.POWER_SERVICE)
@@ -1654,7 +1698,14 @@ mulaiRekam = function(s, modeTes)
     return
   end
   local teks = "Mulai merekam"
-  if R.mikLuar then teks = teks .. ", memakai mikrofon eksternal" end
+  local mikKata = R.mikNyata
+  if not mikKata then
+    if R.mikMinta == "bluetooth" then mikKata = "mik Bluetooth"
+    elseif R.mikLuar then mikKata = "mik eksternal"
+    else mikKata = "mik HP" end
+  end
+  teks = teks .. ", memakai " .. mikKata
+  if R.mikKosong == "eksternal" then teks = teks .. ", mik eksternal tidak ditemukan" end
   if R.infoOpus then teks = teks .. ". " .. R.infoOpus end
   if R.infoOlah then teks = teks .. ". " .. R.infoOlah end
   if R.infoMentah then teks = teks .. ". " .. R.infoMentah end
@@ -2555,6 +2606,125 @@ tawarkanRapi = function(path, s, lalu)
 end
 
 -- =====================================================
+-- COBA MIKROFON: rekam 5 detik dengan sumber terpilih lalu putar ulang
+-- =====================================================
+local function putarContoh(buf, bt)
+  local cfg = AudioFormat.CHANNEL_OUT_MONO
+  local minB = AudioTrack.getMinBufferSize(SAMPLE_RATE, cfg, AudioFormat.ENCODING_PCM_16BIT)
+  local trk
+  local ok = pcall(function()
+    trk = AudioTrack(AudioManager.STREAM_MUSIC, SAMPLE_RATE, cfg, AudioFormat.ENCODING_PCM_16BIT,
+      math.max(minB * 2, SAMPLE_RATE), AudioTrack.MODE_STREAM)
+    trk.play()
+  end)
+  local function matikanSco()
+    if bt then pcall(function()
+      local am = service.getSystemService(Context.AUDIO_SERVICE)
+      am.setBluetoothScoOn(false); am.stopBluetoothSco()
+    end) end
+  end
+  if not ok or not trk then matikanSco(); bicara("Tidak bisa memutar contoh."); return end
+  local i, off = 1, 0
+  local function tik()
+    if not buf[i] then
+      pcall(function() trk.stop() end); pcall(function() trk.release() end)
+      matikanSco()
+      bicara("Selesai mencoba mikrofon.")
+      return
+    end
+    local item = buf[i]
+    local sisa = item.n - off
+    local ditulis = 0
+    pcall(function() ditulis = bulat(trk.write(item.d, off, sisa, AudioTrack.WRITE_NON_BLOCKING)) end)
+    if ditulis > 0 then off = off + ditulis end
+    if off >= item.n then i = i + 1; off = 0 end
+    REK.handler.postDelayed(Runnable{ run = tik }, 8)
+  end
+  tik()
+end
+
+cobaMikrofon = function(s)
+  if REK.aktif then bicara("Tidak bisa mencoba saat sedang merekam."); return end
+  if not REK.handler then REK.handler = Handler(Looper.getMainLooper()) end
+  local bt = false
+  local sumber = MediaRecorder.AudioSource.MIC
+  if s.mikSumber == "bluetooth" then
+    sumber = MediaRecorder.AudioSource.VOICE_COMMUNICATION
+    pcall(function()
+      local am = service.getSystemService(Context.AUDIO_SERVICE)
+      am.startBluetoothSco(); am.setBluetoothScoOn(true)
+    end)
+    bt = true
+  end
+  local cfg = AudioFormat.CHANNEL_IN_MONO
+  local minB = AudioRecord.getMinBufferSize(SAMPLE_RATE, cfg, AudioFormat.ENCODING_PCM_16BIT)
+  if minB <= 0 then bicara("Mikrofon tidak didukung HP ini."); return end
+  local rec
+  local ok = pcall(function()
+    rec = AudioRecord(sumber, SAMPLE_RATE, cfg, AudioFormat.ENCODING_PCM_16BIT, math.max(minB * 4, SAMPLE_RATE * 2))
+  end)
+  if not ok or not rec or rec.getState() ~= AudioRecord.STATE_INITIALIZED then
+    if bt then pcall(function() service.getSystemService(Context.AUDIO_SERVICE).stopBluetoothSco() end) end
+    bicara("Mikrofon tidak bisa dibuka. Mungkin izin belum diberikan.")
+    return
+  end
+  pcall(function()
+    local am = service.getSystemService(Context.AUDIO_SERVICE)
+    local luar, dalam, btd
+    for _, d in ipairs(luajava.astable(am.getDevices(AudioManager.GET_DEVICES_INPUTS))) do
+      local t = bulat(d.getType())
+      if t == 3 or t == 11 or t == 12 or t == 22 then luar = luar or d
+      elseif t == 15 then dalam = dalam or d
+      elseif t == 7 then btd = btd or d end
+    end
+    local p
+    if s.mikSumber == "hp" then p = dalam
+    elseif s.mikSumber == "eksternal" then p = luar or dalam
+    elseif s.mikSumber == "bluetooth" then p = btd
+    else p = luar or dalam end
+    if p then rec.setPreferredDevice(p) end
+  end)
+  local maxBytes = SAMPLE_RATE * 2 * 5
+  local buf, terkumpul = {}, 0
+  local tmp = byte[CHUNK]
+  bicara("Merekam contoh lima detik. Silakan bicara.")
+  nanti(bt and 1300 or 500, function()
+    local okS = pcall(function() rec.startRecording() end)
+    if not okS then
+      pcall(function() rec.release() end)
+      if bt then pcall(function() service.getSystemService(Context.AUDIO_SERVICE).stopBluetoothSco() end) end
+      bicara("Mikrofon menolak merekam.")
+      return
+    end
+    pcall(function()
+      local d = rec.getRoutedDevice(); local label = "mik HP"
+      if d then local t = bulat(d.getType())
+        if t == 3 or t == 4 or t == 11 or t == 12 or t == 22 then label = "mik eksternal"
+        elseif t == 7 then label = "mik Bluetooth" end end
+      catatLog("Coba mikrofon pakai " .. label)
+    end)
+    local function rekamTik()
+      if terkumpul < maxBytes then
+        local n = 0
+        pcall(function() n = bulat(rec.read(tmp, 0, CHUNK)) end)
+        if n and n > 0 then
+          local potong = byte[n]
+          System.arraycopy(tmp, 0, potong, 0, n)
+          buf[#buf + 1] = { d = potong, n = n }
+          terkumpul = terkumpul + n
+        end
+        REK.handler.postDelayed(Runnable{ run = rekamTik }, 10)
+      else
+        pcall(function() rec.stop() end); pcall(function() rec.release() end)
+        bicara("Memutar ulang hasilnya.")
+        nanti(700, function() putarContoh(buf, bt) end)
+      end
+    end
+    rekamTik()
+  end)
+end
+
+-- =====================================================
 -- TAMPILAN
 -- =====================================================
 pilih = function(judul, daftar, saatDipilih)
@@ -3128,6 +3298,13 @@ bukaPengaturan = function()
   end
 
   ids.bPanduan.onClick = function() bukaPanduan() end
+
+  ids.bCobaMik.onClick = function()
+    ambilCentang()
+    pcall(simpanSetelan, s)
+    d.hide()
+    cobaMikrofon(s)
+  end
 
   ids.bRapikan.onClick = function()
     if REK.aktif then
