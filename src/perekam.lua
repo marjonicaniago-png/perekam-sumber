@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.16
+-- Perekam Suara Jieshuo versi 3.17
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.16"
+local VERSI = "3.17"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -919,6 +919,21 @@ local function jenisEarphone(am)
   return hasil
 end
 
+-- Nama perangkat keluaran earphone yang sedang dipakai, untuk catatan rekaman
+local function namaEarphone(am)
+  local nama = nil
+  pcall(function()
+    for _, d in ipairs(luajava.astable(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))) do
+      local t = bulat(d.getType())
+      if t == 3 or t == 4 or t == 22 or t == 11 or t == 8 or t == 26 or t == 7 or t == 27 then
+        local n = tostring(d.getProductName() or "")
+        if n ~= "" then nama = n; return end
+      end
+    end
+  end)
+  return nama
+end
+
 local VOLUME_DENGAR = { pelan = 0.35, sedang = 0.65, keras = 1.0 }
 -- Tingkat jeda dengar langsung: target penyangga keluaran (milidetik).
 -- Semua mode biasa yang stabil; mode latensi rendah paksa dibuang karena bikin kresek.
@@ -955,7 +970,8 @@ local function aturDengar(R, now)
       R.dengarPeringatan = false
       if R.olah then pcall(function() R.olah.kosongkanMonitor() end) end
       local jeda = bulat(R.trackDengarBesar * 1000 / (R.sr * R.chIn * 2)) + 55 + (jenis == "Bluetooth" and 200 or 0)
-      catatLog("Dengar langsung aktif lewat earphone " .. jenis .. ", tingkat " .. tostring(R.s.jedaDengar) .. ", perkiraan jeda " .. jeda .. " milidetik")
+      local nm = namaEarphone(R.am)
+      catatLog("Dengar langsung aktif lewat earphone " .. jenis .. (nm and (" (" .. nm .. ")") or "") .. ", tingkat " .. tostring(R.s.jedaDengar) .. ", perkiraan jeda " .. jeda .. " milidetik")
       if R.s.suara == "1" then
         bicara("Dengar langsung, jeda sekitar " .. jeda .. " milidetik" .. (jenis == "Bluetooth" and ", lewat Bluetooth" or "") .. ".")
       end
@@ -2976,6 +2992,50 @@ local function cekKemampuan()
       if fpb then t("Penyangga keluaran bawaan: " .. tostring(fpb) .. " sampel") end
     end)
     t("Mode telepon Bluetooth untuk mik BT: " .. (am.isBluetoothScoAvailableOffCall() and "tersedia" or "tidak tersedia"))
+  end)
+  -- Seri dan kemampuan Bluetooth HP (versi ditebak dari fitur; Android tak memberi nomor persis)
+  pcall(function()
+    local bm = service.getSystemService("bluetooth")
+    local ad = bm and bm.getAdapter()
+    if not ad then t("Bluetooth HP: tidak ada atau sedang mati"); return end
+    local fitur = {}
+    local function cek(nama, fn)
+      local ok, v = pcall(fn)
+      if ok and v then fitur[#fitur + 1] = nama; return true end
+      return false
+    end
+    local phy2 = cek("2M PHY, kecepatan ganda", function() return ad.isLe2MPhySupported() end)
+    local coded = cek("jangkauan jauh (Coded PHY)", function() return ad.isLeCodedPhySupported() end)
+    local extAdv = cek("iklan diperluas", function() return ad.isLeExtendedAdvertisingSupported() end)
+    local perAdv = cek("iklan berkala", function() return ad.isLePeriodicAdvertisingSupported() end)
+    local leAudio = false
+    pcall(function()
+      local SC = luajava.bindClass("android.bluetooth.BluetoothStatusCodes")
+      if bulat(ad.isLeAudioSupported()) == bulat(SC.FEATURE_SUPPORTED) then leAudio = true; fitur[#fitur + 1] = "LE Audio" end
+    end)
+    pcall(function()
+      local SC = luajava.bindClass("android.bluetooth.BluetoothStatusCodes")
+      if bulat(ad.isLeAudioBroadcastSourceSupported()) == bulat(SC.FEATURE_SUPPORTED) then fitur[#fitur + 1] = "siaran LE Audio (Auracast)" end
+    end)
+    local seri
+    if leAudio then seri = "setara Bluetooth 5.2 ke atas, ada LE Audio"
+    elseif phy2 or extAdv or perAdv or coded then seri = "setara Bluetooth 5.0 ke atas"
+    else seri = "setara Bluetooth 4.x" end
+    t("Bluetooth HP: " .. seri)
+    t("Fitur Bluetooth HP: " .. (#fitur > 0 and table.concat(fitur, ", ") or "dasar"))
+  end)
+  -- Codec dan baterai perangkat Bluetooth (sering terkunci izin; kalau tak terbaca dilewati)
+  pcall(function()
+    local bm = service.getSystemService("bluetooth")
+    local ad = bm and bm.getAdapter()
+    if not ad then return end
+    local devs = luajava.astable(ad.getBondedDevices().toArray())
+    for _, d in ipairs(devs) do
+      pcall(function()
+        local bat = bulat(d.getBatteryLevel())
+        if bat >= 0 then t("Baterai perangkat Bluetooth " .. tostring(d.getName()) .. ": " .. bat .. "%") end
+      end)
+    end
   end)
   -- Sumber mikrofon yang bisa dibuka di HP ini
   pcall(function()
