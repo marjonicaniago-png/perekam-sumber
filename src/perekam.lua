@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.11
+-- Perekam Suara Jieshuo versi 3.12
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.11"
+local VERSI = "3.12"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -1482,7 +1482,9 @@ local function siapkan(R, s, modeTes)
   -- Versi pengolah 3.2 ke atas: mode dua mikrofon disimpan mono, dan dengar langsung
   if R.olah then
     local okV, vv = pcall(function() return tostring(R.olah.versi()) end)
-    local baru = okV and (tonumber(vv) or 0) >= 3.2
+    -- Baca versi per bagian: "3.10" harus terbaca lebih baru dari 3.2, bukan jadi 3.1.
+    local vMayor, vMinor = tostring(vv):match("(%d+)%.(%d+)")
+    local baru = okV and vMayor ~= nil and (tonumber(vMayor) > 3 or (tonumber(vMayor) == 3 and tonumber(vMinor) >= 2))
     if not baru then R.dengarVol = nil end
     if baru and s.duamik == "1" and R.chIn == 2 then
       R.mono = true
@@ -1667,7 +1669,7 @@ mulaiRekam = function(s, modeTes)
     s = s, tes = modeTes and true or false, kal = (modeTes == "kal"),
     sr = SAMPLE_RATE, ch = ch, bpd = SAMPLE_RATE * ch * 2, chIn = ch, bpdIn = SAMPLE_RATE * ch * 2,
     dengarVol = (not modeTes) and VOLUME_DENGAR[s.dengar] or nil,
-    interval = ((not modeTes) and VOLUME_DENGAR[s.dengar]) and 15 or 40,
+    interval = ((not modeTes) and VOLUME_DENGAR[s.dengar]) and 10 or 40,
     format = modeTes and "wav" or s.format, ditulis = 0, ditulisOlah = 0, tanda = {},
     jeda = false, jedaTelepon = false, hidup = true,
     jendela = 0, puncak = 0, klip = 0, detikNol = 0, detikPelan = 0,
