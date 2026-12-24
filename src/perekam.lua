@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.8
+-- Perekam Suara Jieshuo versi 3.9
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.8"
+local VERSI = "3.9"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -223,7 +223,7 @@ local AWAL = {
   olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", jelas = "sedang", bass = "-2",
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
-  kunciKuat = "halus", kunciTempat = "",
+  kunciKuat = "halus", kunciTempat = "", jedaDengar = "5",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   getarKuat = "kuat",
@@ -234,7 +234,7 @@ local AWAL = {
 local URUTAN = { "format", "kualitas", "mik", "saluran", "batas", "ns", "agc", "aec",
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
-  "kunci", "duamik", "perbarui", "kunciDb", "dengar", "kunciKuat", "kunciTempat",
+  "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
   "rapi", "rapiKualitas", "rapiPindai", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -290,6 +290,10 @@ local PILIHAN = {
     label = { "Halus, suasana ruangan tetap samar terdengar", "Sedang", "Kuat, bising hilang hampir total" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
+  { kunci = "jedaDengar", judul = "Jeda dengar langsung",
+    nilai = { "1", "2", "3", "4", "5", "6" },
+    label = { "Tingkat 1, paling rendah, bisa kresek", "Tingkat 2", "Tingkat 3", "Tingkat 4",
+              "Tingkat 5, aman", "Tingkat 6, paling mulus" } },
   { kunci = "rapi", judul = "Rapikan setelah rekam", nilai = { "tanya", "otomatis", "jangan" },
     label = { "Tanya dulu setiap selesai", "Otomatis langsung dirapikan", "Jangan tawarkan" } },
   { kunci = "rapiKualitas", judul = "Kualitas hasil rapi", nilai = { "hemat", "sedang", "jernih" },
@@ -330,6 +334,7 @@ local TAMPILAN = {
   { "pilih", "kunciKuat" },
   { "centang", "duamik", "Mode dua mikrofon, hanya untuk HP di bawah setengah meter dari mulut. Suara pelan bisa ikut hilang" },
   { "pilih", "dengar" },
+  { "pilih", "jedaDengar" },
   { "judul", "Bagian merapikan rekaman" },
   { "pilih", "rapi" }, { "pilih", "rapiKualitas" },
   { "centang", "rapiPindai", "Ingatkan rekaman yang belum dirapikan saat plugin dibuka" },
@@ -896,6 +901,15 @@ local function jenisEarphone(am)
 end
 
 local VOLUME_DENGAR = { pelan = 0.35, sedang = 0.65, keras = 1.0 }
+-- Tingkat jeda dengar langsung: target penyangga keluaran (milidetik) + minta mode latensi rendah
+local JEDA_DENGAR = {
+  ["1"] = { ms = 0,   rendah = true },   -- maksimal: penyangga minimum HP
+  ["2"] = { ms = 25,  rendah = true },
+  ["3"] = { ms = 45,  rendah = true },
+  ["4"] = { ms = 70,  rendah = false },
+  ["5"] = { ms = 110, rendah = false },
+  ["6"] = { ms = 180, rendah = false },
+}
 
 local function aturDengar(R, now)
   if not R.dengarVol then return end
@@ -905,10 +919,28 @@ local function aturDengar(R, now)
       if not R.trackDengar then
         local cfg = R.chIn == 2 and AudioFormat.CHANNEL_OUT_STEREO or AudioFormat.CHANNEL_OUT_MONO
         local minB = AudioTrack.getMinBufferSize(R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT)
-        local besar = math.max(minB * 2, R.sr * R.chIn * 2 // 8)
-        R.trackDengar = AudioTrack(AudioManager.STREAM_MUSIC, R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT, besar, AudioTrack.MODE_STREAM)
+        local tk = JEDA_DENGAR[R.s.jedaDengar] or JEDA_DENGAR["5"]
+        local target = tk.ms > 0 and (R.sr * R.chIn * 2 * tk.ms // 1000) or 0
+        local besar = math.max(minB, target)
+        -- Coba AudioTrack.Builder dengan mode latensi rendah (Android 8+), jatuh ke cara lama bila gagal
+        local dibuat = pcall(function()
+          local AA = luajava.bindClass("android.media.AudioAttributes$Builder")
+          local AF = luajava.bindClass("android.media.AudioFormat$Builder")
+          local TB = luajava.bindClass("android.media.AudioTrack$Builder")
+          local attr = AA().setUsage(1).setContentType(1).build()
+          local fmt = AF().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(R.sr).setChannelMask(cfg).build()
+          local b = TB().setAudioAttributes(attr).setAudioFormat(fmt)
+            .setBufferSizeInBytes(besar).setTransferMode(AudioTrack.MODE_STREAM)
+          if tk.rendah then pcall(function() b.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) end) end
+          R.trackDengar = b.build()
+        end)
+        if not dibuat or not R.trackDengar then
+          R.trackDengar = AudioTrack(AudioManager.STREAM_MUSIC, R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT, besar, AudioTrack.MODE_STREAM)
+        end
         R.trackDengar.setVolume(R.dengarVol)
-        R.trackDengarBesar = besar
+        local nyata = besar
+        pcall(function() nyata = R.trackDengar.getBufferSizeInFrames() * R.chIn * 2 end)
+        R.trackDengarBesar = nyata
       end
       R.trackDengar.flush()
       R.trackDengar.play()
@@ -916,8 +948,11 @@ local function aturDengar(R, now)
     if ok then
       R.dengarAktif = true
       if R.olah then pcall(function() R.olah.kosongkanMonitor() end) end
-      local jeda = bulat(R.trackDengarBesar * 1000 / (R.sr * R.chIn * 2)) + 60 + (jenis == "Bluetooth" and 200 or 0)
-      catatLog("Dengar langsung aktif lewat earphone " .. jenis .. ", perkiraan jeda " .. jeda .. " milidetik")
+      local jeda = bulat(R.trackDengarBesar * 1000 / (R.sr * R.chIn * 2)) + 55 + (jenis == "Bluetooth" and 200 or 0)
+      catatLog("Dengar langsung aktif lewat earphone " .. jenis .. ", tingkat " .. tostring(R.s.jedaDengar) .. ", perkiraan jeda " .. jeda .. " milidetik")
+      if R.s.suara == "1" then
+        bicara("Dengar langsung, jeda sekitar " .. jeda .. " milidetik" .. (jenis == "Bluetooth" and ", lewat Bluetooth" or "") .. ".")
+      end
     else
       R.dengarVol = nil
       catatLog("Dengar langsung gagal: " .. tostring(err))
