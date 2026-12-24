@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.12
+-- Perekam Suara Jieshuo versi 3.13
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.12"
+local VERSI = "3.13"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 12
+local NOMOR_PENGOLAH_MIN = 13
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -224,6 +224,7 @@ local AWAL = {
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
+  jarakMasuk = "longgar", suaraOrang = "0",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   rapiJelas = "sedang", rapiRatakan = "1",
@@ -236,6 +237,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
+  "jarakMasuk", "suaraOrang",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -292,6 +294,11 @@ local PILIHAN = {
       "Sedang, sekitar 1 meter", "Dekat, sekitar 30 senti", "Kalibrasi sesuai tempat" } },
   { kunci = "kunciKuat", judul = "Kekuatan pengunci", nilai = { "halus", "sedang", "kuat" },
     label = { "Halus, suasana ruangan tetap samar terdengar", "Sedang", "Kuat, bising hilang hampir total" } },
+  { kunci = "jarakMasuk", judul = "Jarak suara masuk", nilai = { "longgar", "sedang", "dekat", "sangatdekat" },
+    label = { "Longgar, hampir semua suara masuk", "Sedang, suara dekat dan agak jauh masuk",
+      "Dekat, hanya yang cukup dekat masuk", "Sangat dekat, hanya suara dekat dan keras, selebihnya ditutup" } },
+  { kunci = "suaraOrang", judul = "Utamakan suara manusia", nilai = { "0", "1" },
+    label = { "Mati", "Hidup, redam suara selain suara manusia seperti kipas dan deru" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -339,6 +346,8 @@ local TAMPILAN = {
   { "centang", "fade", "Fade masuk dan keluar" },
   { "pilih", "kunci" },
   { "pilih", "kunciKuat" },
+  { "pilih", "jarakMasuk" },
+  { "pilih", "suaraOrang" },
   { "centang", "duamik", "Mode dua mikrofon, hanya untuk HP di bawah setengah meter dari mulut. Suara pelan bisa ikut hilang" },
   { "pilih", "dengar" },
   { "pilih", "jedaDengar" },
@@ -721,6 +730,8 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("kunci", ({ mati = 0, jauh = 1, sedang = 2, dekat = 3, otomatis = 4, kalibrasi = 2 })[s.kunci] or 0)
   atur("kunciKuat", ({ halus = 1, sedang = 2, kuat = 3 })[s.kunciKuat] or 1)
   if s.kunci == "kalibrasi" then atur("kunciDb", s.kunciDb) end
+  atur("jarak", ({ longgar = 0, sedang = 1, dekat = 2, sangatdekat = 3 })[s.jarakMasuk] or 0)
+  atur("suaraorang", s.suaraOrang == "1" and 1 or 0)
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
   p.siapkan()
