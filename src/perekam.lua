@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.14
+-- Perekam Suara Jieshuo versi 3.15
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.14"
+local VERSI = "3.15"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 13
+local NOMOR_PENGOLAH_MIN = 14
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -1761,9 +1761,10 @@ mulaiRekam = function(s, modeTes)
     #efekAktif > 0 and table.concat(efekAktif, ", ") or "tidak ada"))
   if s.olah == "1" then
     if R.olah then
-      catatLog(string.format("Pengolah suara aktif: gaya %s, bising %s, dengung %s, jelas %s, bass %s, treble %s, desis %s, kunci %s%s, dua mikrofon %s, ratakan %s, penguat %s",
+      catatLog(string.format("Pengolah suara aktif: gaya %s, bising %s, dengung %s, jelas %s, bass %s, treble %s, desis %s, kunci %s%s, jarak %s, utamakan suara manusia %s, dua mikrofon %s, ratakan %s, penguat %s",
         s.gaya, s.bising, s.dengung, s.jelas, s.bass, s.treble, s.desis, s.kunci .. " " .. tostring(s.kunciKuat),
         (R.infoKunci and (" (" .. R.infoKunci:gsub(" untuk .*", ""):gsub("Memakai kalibrasi .*", "memakai kalibrasi tempat") .. (R.nomorTempat and (", tempat nomor " .. R.nomorTempat) or "") .. ")") or ""),
+        tostring(s.jarakMasuk), s.suaraOrang == "1" and "hidup" or "mati",
         s.duamik, s.ratakan, s.penguat))
     end
   else
@@ -1814,6 +1815,30 @@ local function selesaiAkhir(R)
         R.olah.stat("beban_ms") / d, -R.olah.stat("bising_db"), R.olah.stat("tutup_persen"))
     end
     catatLog(t)
+    if R.olah then
+      pcall(function()
+        local n = R.olah.stat("profil_n")
+        if n and n >= 20 then
+          local lantai = R.olah.stat("profil_lantai_db")
+          local rd = R.olah.stat("profil_rendah_db")
+          local tg = R.olah.stat("profil_tengah_db")
+          local ti = R.olah.stat("profil_tinggi_db")
+          local su = R.olah.stat("profil_suara_db")
+          local ubah = R.olah.stat("profil_ubah_db")
+          -- Kenali jenis bunyi dari bentuk pita bising
+          local jenis
+          if rd >= tg + 5 and rd >= ti + 8 then jenis = "deru rendah, seperti kipas, AC, atau mesin"
+          elseif ti >= tg + 4 and ti >= rd + 4 then jenis = "desis tinggi"
+          elseif math.max(rd, tg, ti) - math.min(rd, tg, ti) <= 10 then jenis = "desau lebar, seperti air mengalir atau kerumunan"
+          else jenis = "campuran" end
+          local sifat = (ubah and ubah >= 2) and "berubah-ubah" or "tetap"
+          local pisah = (su > -120 and tg > -120) and string.format(", suara di atas bising %.0f dB", su - tg) or ""
+          catatLog(string.format(
+            "Profil bunyi: lantai bising %.0f dB; bising rendah %.0f, tengah %.0f, tinggi %.0f dB; jenis %s; sifat %s%s",
+            lantai, rd, tg, ti, jenis, sifat, pisah))
+        end
+      end)
+    end
     local bm = service.getSystemService(Context.BATTERY_SERVICE)
     catatLog("Baterai saat selesai: " .. tostring(bm.getIntProperty(4)) .. "%")
   end)
