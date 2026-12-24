@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.9
+-- Perekam Suara Jieshuo versi 3.10
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.9"
+local VERSI = "3.10"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 11
+local NOMOR_PENGOLAH_MIN = 12
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -223,9 +223,10 @@ local AWAL = {
   olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", jelas = "sedang", bass = "-2",
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
-  kunciKuat = "halus", kunciTempat = "", jedaDengar = "5",
+  kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
+  rapiJelas = "sedang", rapiRatakan = "1",
   getarKuat = "kuat",
   -- Suara pemberitahuan
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
@@ -235,7 +236,7 @@ local URUTAN = { "format", "kualitas", "mik", "saluran", "batas", "ns", "agc", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "rapi", "rapiKualitas", "rapiPindai", "getarKuat",
+  "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
 -- Gaya suara siap pakai
@@ -292,12 +293,14 @@ local PILIHAN = {
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
     nilai = { "1", "2", "3", "4", "5", "6" },
-    label = { "Tingkat 1, paling rendah, bisa kresek", "Tingkat 2", "Tingkat 3", "Tingkat 4",
-              "Tingkat 5, aman", "Tingkat 6, paling mulus" } },
+    label = { "Tingkat 1, paling rendah", "Tingkat 2", "Tingkat 3, aman", "Tingkat 4",
+              "Tingkat 5", "Tingkat 6, paling mulus" } },
   { kunci = "rapi", judul = "Rapikan setelah rekam", nilai = { "tanya", "otomatis", "jangan" },
     label = { "Tanya dulu setiap selesai", "Otomatis langsung dirapikan", "Jangan tawarkan" } },
   { kunci = "rapiKualitas", judul = "Kualitas hasil rapi", nilai = { "hemat", "sedang", "jernih" },
     label = { "Hemat, file paling kecil", "Sedang, bagus untuk ceramah", "Jernih, file sedikit lebih besar" } },
+  { kunci = "rapiJelas", judul = "Kejelasan mik jepit saat merapikan", nilai = { "mati", "sedang", "kuat" },
+    label = { "Mati, biarkan apa adanya", "Sedang, jelas dan natural", "Kuat, paling jelas" } },
   { kunci = "getarKuat", judul = "Kekuatan getar", nilai = { "sedang", "kuat", "lebihkuat" },
     label = { "Sedang", "Kuat", "Lebih kuat" } },
   { kunci = "ttsMesin", judul = "Mesin suara", dinamis = true },
@@ -336,7 +339,8 @@ local TAMPILAN = {
   { "pilih", "dengar" },
   { "pilih", "jedaDengar" },
   { "judul", "Bagian merapikan rekaman" },
-  { "pilih", "rapi" }, { "pilih", "rapiKualitas" },
+  { "pilih", "rapi" }, { "pilih", "rapiKualitas" }, { "pilih", "rapiJelas" },
+  { "centang", "rapiRatakan", "Ratakan volume hasil bersih" },
   { "centang", "rapiPindai", "Ingatkan rekaman yang belum dirapikan saat plugin dibuka" },
   { "tombol", "bRapikan", "Rapikan rekaman yang belum dirapikan sekarang" },
   { "judul", "Bagian kemudahan" },
@@ -901,14 +905,15 @@ local function jenisEarphone(am)
 end
 
 local VOLUME_DENGAR = { pelan = 0.35, sedang = 0.65, keras = 1.0 }
--- Tingkat jeda dengar langsung: target penyangga keluaran (milidetik) + minta mode latensi rendah
+-- Tingkat jeda dengar langsung: target penyangga keluaran (milidetik).
+-- Semua mode biasa yang stabil; mode latensi rendah paksa dibuang karena bikin kresek.
 local JEDA_DENGAR = {
-  ["1"] = { ms = 0,   rendah = true },   -- maksimal: penyangga minimum HP
-  ["2"] = { ms = 25,  rendah = true },
-  ["3"] = { ms = 45,  rendah = true },
-  ["4"] = { ms = 70,  rendah = false },
-  ["5"] = { ms = 110, rendah = false },
-  ["6"] = { ms = 180, rendah = false },
+  ["1"] = { ms = 40 },
+  ["2"] = { ms = 55 },
+  ["3"] = { ms = 70 },
+  ["4"] = { ms = 100 },
+  ["5"] = { ms = 140 },
+  ["6"] = { ms = 200 },
 }
 
 local function aturDengar(R, now)
@@ -931,7 +936,6 @@ local function aturDengar(R, now)
           local fmt = AF().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(R.sr).setChannelMask(cfg).build()
           local b = TB().setAudioAttributes(attr).setAudioFormat(fmt)
             .setBufferSizeInBytes(besar).setTransferMode(AudioTrack.MODE_STREAM)
-          if tk.rendah then pcall(function() b.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) end) end
           R.trackDengar = b.build()
         end)
         if not dibuat or not R.trackDengar then
@@ -1619,7 +1623,7 @@ mulaiRekam = function(s, modeTes)
     s = s, tes = modeTes and true or false, kal = (modeTes == "kal"),
     sr = SAMPLE_RATE, ch = ch, bpd = SAMPLE_RATE * ch * 2, chIn = ch, bpdIn = SAMPLE_RATE * ch * 2,
     dengarVol = (not modeTes) and VOLUME_DENGAR[s.dengar] or nil,
-    interval = ((not modeTes) and VOLUME_DENGAR[s.dengar]) and 20 or 40,
+    interval = ((not modeTes) and VOLUME_DENGAR[s.dengar]) and 15 or 40,
     format = modeTes and "wav" or s.format, ditulis = 0, ditulisOlah = 0, tanda = {},
     jeda = false, jedaTelepon = false, hidup = true,
     jendela = 0, puncak = 0, klip = 0, detikNol = 0, detikPelan = 0,
@@ -2350,7 +2354,7 @@ local function bersihLangkah(C)
 end
 
 -- Membersihkan satu berkas. 'lalu(ok, pathHasil)' dipanggil saat selesai.
-local function bersihkanFile(path, bising, deru, kualitas, lalu)
+local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu)
   local kelas = muatKelasPengolah()
   if not kelas then
     bicara("Pengolah suara belum terunduh, tidak bisa merapikan. Periksa internet.")
@@ -2377,7 +2381,7 @@ local function bersihkanFile(path, bising, deru, kualitas, lalu)
     C.dec.configure(fmt, nil, nil, 0)
     C.dec.start()
     C.p = kelas.newInstance()
-    C.pb = C.p.buatPembersih(C.sr, bising, deru or 1)
+    C.pb = C.p.buatPembersih(C.sr, bising, deru or 1, jelas or 1, ratakan or 0)
     C.out = pathBersih(path)
     local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
     local efmt = MediaFormat.createAudioFormat("audio/mp4a-latm", C.sr, 1)
@@ -2443,11 +2447,11 @@ local function bersihkanFile(path, bising, deru, kualitas, lalu)
 end
 
 -- Membersihkan dengan suara pemberitahuan + laporan ukuran.
-local function mulaiBersih(path, bising, deru, kualitas, lalu, umumkan)
+local function mulaiBersih(path, bising, deru, jelas, ratakan, kualitas, lalu, umumkan)
   local asalUk = File(path).length()
   bicara("Membersihkan, mohon tunggu sebentar.")
   nanti(500, function()
-    bersihkanFile(path, bising, deru, kualitas, function(ok, out)
+    bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, function(ok, out)
       if ok and out then
         local t = "Selesai dirapikan, " .. File(out).getName()
         if umumkan then
@@ -2512,9 +2516,11 @@ rapikanSemua = function(daftar, s, i)
   local path = daftar[i]
   local bising = TINGKAT[s.bising] or 2
   local deru = TINGKAT2[s.dengung] or 1
+  local jelas = ({ mati = 0, sedang = 1, kuat = 2 })[s.rapiJelas] or 1
+  local ratakan = s.rapiRatakan == "1" and 1 or 0
   bicara("Merapikan " .. i .. " dari " .. #daftar .. ".")
   nanti(1500, function()
-    mulaiBersih(path, bising, deru, s.rapiKualitas or "sedang", function()
+    mulaiBersih(path, bising, deru, jelas, ratakan, s.rapiKualitas or "sedang", function()
       rapikanSemua(daftar, s, i + 1)
     end, false)
   end)
@@ -2524,9 +2530,11 @@ end
 tawarkanRapi = function(path, s, lalu)
   local bising = TINGKAT[s.bising] or 2
   local deru = TINGKAT2[s.dengung] or 1
+  local jelas = ({ mati = 0, sedang = 1, kuat = 2 })[s.rapiJelas] or 1
+  local ratakan = s.rapiRatakan == "1" and 1 or 0
   local kual = s.rapiKualitas or "sedang"
   if s.rapi == "otomatis" then
-    mulaiBersih(path, bising, deru, kual, lalu, true)
+    mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true)
     return
   end
   pilih("Rapikan rekaman ini sekarang?", {
@@ -2535,7 +2543,7 @@ tawarkanRapi = function(path, s, lalu)
     "Jangan untuk rekaman ini",
   }, function(i)
     if i == 1 then
-      mulaiBersih(path, bising, deru, kual, lalu, true)
+      mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true)
     elseif i == 3 then
       tandaiLewati(path)
       bicara("Baik, rekaman ini tidak ditawarkan lagi.")
