@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.13
+-- Perekam Suara Jieshuo versi 3.14
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.13"
+local VERSI = "3.14"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -2591,6 +2591,37 @@ rapikanSemua = function(daftar, s, i)
 end
 
 -- Menawarkan merapikan satu rekaman (dipakai setelah rekam selesai).
+-- Putar rekaman mentah dulu supaya pengguna bisa menilai kualitasnya,
+-- ada tombol berhenti; setelah selesai atau berhenti, panggil 'lalu'.
+local function dengarkanRekaman(path, lalu)
+  local mp, selesai, dStop = nil, false, nil
+  local function lanjut()
+    if selesai then return end
+    selesai = true
+    pcall(function() if mp then mp.stop() end end)
+    pcall(function() if mp then mp.release() end end)
+    REK.mpTes = nil
+    pcall(function() if dStop then dStop.hide() end end)
+    nanti(400, lalu)
+  end
+  local ok = pcall(function()
+    mp = MediaPlayer()
+    mp.setDataSource(path)
+    mp.prepare()
+    mp.setOnCompletionListener(MediaPlayer.OnCompletionListener{ onCompletion = function(m) lanjut() end })
+    REK.mpTes = mp
+    mp.start()
+  end)
+  if not ok then bicara("Tidak bisa memutar rekaman ini."); lanjut(); return end
+  local ids = {}
+  dStop = LuaDialog(CTX)
+  dStop.View = loadlayout({ LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp",
+    { Button, id = "bStop", text = "Berhenti, lalu pilih rapikan", layout_width = "fill" } }, ids)
+  dStop.setTitle("Memutar rekaman")
+  ids.bStop.onClick = function() lanjut() end
+  dStop.show()
+end
+
 tawarkanRapi = function(path, s, lalu)
   local bising = TINGKAT[s.bising] or 2
   local deru = TINGKAT2[s.dengung] or 1
@@ -2602,13 +2633,17 @@ tawarkanRapi = function(path, s, lalu)
     return
   end
   pilih("Rapikan rekaman ini sekarang?", {
+    "Dengar dulu rekamannya",
     "Ya, rapikan sekarang",
     "Nanti saja, ingatkan lain kali",
     "Jangan untuk rekaman ini",
   }, function(i)
     if i == 1 then
+      -- Putar dulu, lalu tawarkan lagi pilihan rapikan
+      dengarkanRekaman(path, function() tawarkanRapi(path, s, lalu) end)
+    elseif i == 2 then
       mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true)
-    elseif i == 3 then
+    elseif i == 4 then
       tandaiLewati(path)
       bicara("Baik, rekaman ini tidak ditawarkan lagi.")
       if lalu then lalu(false) end
