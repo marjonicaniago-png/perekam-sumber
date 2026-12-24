@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.15
+-- Perekam Suara Jieshuo versi 3.16
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.15"
+local VERSI = "3.16"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -2940,12 +2940,13 @@ local function cekKemampuan()
     local ok, ada = pcall(function() return e[1].isAvailable() end)
     t(e[2] .. ": " .. ((ok and ada) and "tersedia" or "tidak tersedia"))
   end
-  for _, m in ipairs({ { "audio/mp4a-latm", "M4A (AAC)" }, { "audio/opus", "Opus" } }) do
+  for _, m in ipairs({ { "audio/mp4a-latm", "M4A (AAC)" }, { "audio/opus", "Opus" },
+    { "audio/flac", "FLAC" }, { "audio/amr-wb", "AMR-WB" } }) do
     local ok = pcall(function()
       local c = MediaCodec.createEncoderByType(m[1])
       c.release()
     end)
-    t("Format " .. m[2] .. ": " .. (ok and "didukung" or "TIDAK didukung"))
+    t("Format " .. m[2] .. ": " .. (ok and "didukung" or "tidak didukung"))
   end
   pcall(function()
     local am = service.getSystemService(Context.AUDIO_SERVICE)
@@ -2964,6 +2965,102 @@ local function cekKemampuan()
   t("Uji stereo mikrofon bawah: " .. tostring(h1))
   local ok2, h2 = pcall(ujiStereo, MediaRecorder.AudioSource.CAMCORDER)
   t("Uji stereo mikrofon atas: " .. tostring(h2))
+  -- Kemampuan audio latensi rendah dan mode telepon Bluetooth
+  pcall(function()
+    local pm = service.getPackageManager()
+    t("Audio latensi rendah: " .. (pm.hasSystemFeature("android.hardware.audio.low_latency") and "tersedia, bisa untuk dengar langsung kabel jeda pendek" or "tidak tersedia"))
+    t("Audio pro: " .. (pm.hasSystemFeature("android.hardware.audio.pro") and "tersedia" or "tidak tersedia"))
+    local am = service.getSystemService(Context.AUDIO_SERVICE)
+    pcall(function()
+      local fpb = am.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)
+      if fpb then t("Penyangga keluaran bawaan: " .. tostring(fpb) .. " sampel") end
+    end)
+    t("Mode telepon Bluetooth untuk mik BT: " .. (am.isBluetoothScoAvailableOffCall() and "tersedia" or "tidak tersedia"))
+  end)
+  -- Sumber mikrofon yang bisa dibuka di HP ini
+  pcall(function()
+    local cfg = AudioFormat.CHANNEL_IN_MONO
+    local minB = AudioRecord.getMinBufferSize(SAMPLE_RATE, cfg, AudioFormat.ENCODING_PCM_16BIT)
+    local besar = math.max(minB, 4096)
+    local src = {
+      { MediaRecorder.AudioSource.MIC, "mik biasa" },
+      { MediaRecorder.AudioSource.CAMCORDER, "kamera" },
+      { MediaRecorder.AudioSource.VOICE_RECOGNITION, "pengenalan suara" },
+      { MediaRecorder.AudioSource.VOICE_COMMUNICATION, "komunikasi" },
+      { MediaRecorder.AudioSource.UNPROCESSED, "mentah" },
+    }
+    local ada = {}
+    for _, s in ipairs(src) do
+      local ok = pcall(function()
+        local ar = AudioRecord(s[1], SAMPLE_RATE, cfg, AudioFormat.ENCODING_PCM_16BIT, besar)
+        local st = ar.getState()
+        ar.release()
+        if st ~= AudioRecord.STATE_INITIALIZED then error("gagal") end
+      end)
+      if ok then ada[#ada + 1] = s[2] end
+    end
+    t("Sumber mikrofon didukung: " .. (#ada > 0 and table.concat(ada, ", ") or "tidak ada"))
+  end)
+  -- Efek audio yang tersedia di HP
+  pcall(function()
+    local AE = luajava.bindClass("android.media.audiofx.AudioEffect")
+    local ds = luajava.astable(AE.queryEffects())
+    local a = {}
+    for _, d in ipairs(ds) do
+      local nm = tostring(d.name or "")
+      if nm ~= "" then a[#a + 1] = nm end
+    end
+    t("Efek audio tersedia: " .. (#a > 0 and table.concat(a, ", ") or "tidak ada"))
+  end)
+  -- Alat tersambung (headset Bluetooth, headset kabel, mik eksternal) dan kemampuannya
+  pcall(function()
+    local am = service.getSystemService(Context.AUDIO_SERVICE)
+    local namaTipe = { [3] = "Headset kabel", [4] = "Headphone kabel", [22] = "Headset USB", [11] = "Alat USB",
+      [7] = "Headset Bluetooth, mode telepon", [8] = "Bluetooth musik", [26] = "Bluetooth LE", [27] = "Bluetooth LE siaran" }
+    local minat = { [3] = true, [4] = true, [22] = true, [11] = true, [7] = true, [8] = true, [26] = true, [27] = true }
+    local terlihat, urut = {}, {}
+    for _, d in ipairs(luajava.astable(am.getDevices(3))) do -- GET_DEVICES_ALL
+      local tp = bulat(d.getType())
+      if minat[tp] then
+        local alamat = ""
+        pcall(function() alamat = tostring(d.getAddress() or "") end)
+        local k = tp .. "/" .. alamat
+        if not terlihat[k] then
+          terlihat[k] = { tp = tp, src = false, sink = false, nama = "", sr = "", chn = "" }
+          urut[#urut + 1] = k
+          pcall(function() terlihat[k].nama = tostring(d.getProductName() or "") end)
+          pcall(function()
+            local a = {}
+            for _, r in ipairs(luajava.astable(d.getSampleRates())) do a[#a + 1] = tostring(bulat(r)) end
+            if #a > 0 then terlihat[k].sr = table.concat(a, "/") end
+          end)
+          pcall(function()
+            local a = {}
+            for _, c in ipairs(luajava.astable(d.getChannelCounts())) do a[#a + 1] = tostring(bulat(c)) end
+            if #a > 0 then terlihat[k].chn = table.concat(a, "/") end
+          end)
+        end
+        pcall(function() if d.isSource() then terlihat[k].src = true end end)
+        pcall(function() if d.isSink() then terlihat[k].sink = true end end)
+      end
+    end
+    if #urut == 0 then
+      t("Alat tersambung, headset atau mik luar: tidak ada")
+    else
+      for _, k in ipairs(urut) do
+        local e = terlihat[k]
+        local guna = {}
+        if e.src then guna[#guna + 1] = "bisa jadi mik" end
+        if e.sink then guna[#guna + 1] = "bisa untuk dengar langsung" end
+        local rinci = ""
+        if e.sr ~= "" then rinci = rinci .. ", laju sampel " .. e.sr .. " Hz" end
+        if e.chn ~= "" then rinci = rinci .. ", saluran " .. e.chn end
+        t("Alat tersambung: " .. (namaTipe[e.tp] or ("tipe " .. e.tp)) ..
+          (e.nama ~= "" and (" (" .. e.nama .. ")") or "") ..
+          ", " .. (#guna > 0 and table.concat(guna, " dan ") or "tersambung") .. rinci)
+      end
+    end
+  end)
   pcall(function()
     local nilai, label = daftarMesin()
     local nama = {}
