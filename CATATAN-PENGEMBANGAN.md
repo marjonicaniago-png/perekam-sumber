@@ -123,3 +123,8 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Mode air belajar-cepat: ~0,7 detik pertama adaptasi bising kencang lalu mengunci, jadi bersih sejak awal (tidak perlu dirapikan). Divalidasi: awal 0,5 dtk sudah turun kuat, suara tetap terjaga.
 - Keluaran MP3: format "mp3" merekam WAV lalu diubah ke MP3 memakai java-lame (LGPL, murni Java, tanpa NDK). Encoder streaming (potong per langkah lewat handler) supaya layar tak beku; gagal apa pun jatuh ke WAV. Divalidasi di JVM: mono/stereo benar (128 kbps = ukuran tepat), 60 dtk ~23x realtime.
 - NOMOR_PENGOLAH_MIN naik ke 19 (LAME ada di dex 19).
+
+## 3.30 (pengolah dex 20)
+- PERBAIKAN PENTING MP3: skala PCM ke LAME salah (nilai int16 apa adanya) membuat MP3 senyap; kini dikali 65536 sesuai harapan encodeBuffer float. Diverifikasi dengan DECODE kembali (ffmpeg volumedetect): mean -14 dB, bukan senyap.
+- Log dirapikan: baris "Mulai rekaman" menampilkan "mp3 (direkam WAV dulu)"; baris "Pengolah suara aktif" kini mencantumkan status mode air dan neural rekam.
+- NOMOR_PENGOLAH_MIN naik ke 20 (mewajibkan dex MP3 yang sudah diperbaiki).

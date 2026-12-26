@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.29"
+local VERSI = "3.30"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 19
+local NOMOR_PENGOLAH_MIN = 20
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -265,7 +265,7 @@ local TINGKAT2 = { mati = 0, ringan = 1, kuat = 2 }
 local PILIHAN = {
   { kunci = "format", judul = "Format", nilai = { "m4a", "opus", "wav", "mp3" },
     label = { "M4A, paling umum", "Opus, kecil dan jernih", "WAV, tanpa kompres, paling jernih",
-      "MP3, paling universal. Diubah sesudah rekam (perlu pengolah nomor 19)" } },
+      "MP3, paling universal. Diubah sesudah rekam (perlu pengolah nomor 20)" } },
   { kunci = "kualitas", judul = "Kualitas", nilai = { "hemat", "normal", "tinggi" },
     label = { "Hemat", "Normal", "Tinggi" } },
   { kunci = "mik", judul = "Mikrofon", nilai = { "otomatis", "bawah", "atas", "mentah" },
@@ -1860,16 +1860,16 @@ mulaiRekam = function(s, modeTes)
     table.insert(efekAktif, okN and tostring(nm) or "efek")
   end
   catatLog(string.format("Mulai rekaman nomor %d: format %s, kualitas %s, rekam %s, simpan %s, mikrofon %s%s%s, dengar langsung %s, efek bawaan aktif: %s",
-    nomor, R.format, s.kualitas, R.chIn == 2 and "stereo" or "mono", R.ch == 2 and "stereo" or "mono", s.mik,
+    nomor, (R.mp3 and "mp3 (direkam WAV dulu)" or R.format), s.kualitas, R.chIn == 2 and "stereo" or "mono", R.ch == 2 and "stereo" or "mono", s.mik,
     R.mikLuar and " (eksternal terpakai)" or "", R.mikMentah and " (mentah)" or "", s.dengar,
     #efekAktif > 0 and table.concat(efekAktif, ", ") or "tidak ada"))
   if s.olah == "1" then
     if R.olah then
-      catatLog(string.format("Pengolah suara aktif: gaya %s, bising %s, dengung %s, jelas %s, bass %s, treble %s, desis %s, kunci %s%s, jarak %s, utamakan suara manusia %s, dua mikrofon %s, ratakan %s, penguat %s",
+      catatLog(string.format("Pengolah suara aktif: gaya %s, bising %s, dengung %s, jelas %s, bass %s, treble %s, desis %s, kunci %s%s, jarak %s, utamakan suara manusia %s, dua mikrofon %s, ratakan %s, penguat %s, mode air %s, neural rekam %s",
         s.gaya, s.bising, s.dengung, s.jelas, s.bass, s.treble, s.desis, s.kunci .. " " .. tostring(s.kunciKuat),
         (R.infoKunci and (" (" .. R.infoKunci:gsub(" untuk .*", ""):gsub("Memakai kalibrasi .*", "memakai kalibrasi tempat") .. (R.nomorTempat and (", tempat nomor " .. R.nomorTempat) or "") .. ")") or ""),
         tostring(s.jarakMasuk), s.suaraOrang == "1" and "hidup" or "mati",
-        s.duamik, s.ratakan, s.penguat))
+        s.duamik, s.ratakan, s.penguat, tostring(s.air), tostring(s.neuralRekam)))
     end
   else
     catatLog("Pengolah suara dimatikan di pengaturan")
