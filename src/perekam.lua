@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.21"
+local VERSI = "3.22"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -3534,7 +3534,15 @@ bukaPengaturan = function()
 
   local d, ids
   local daftarCentang = {} -- centang yang sedang tampil (hanya menu yang terbuka)
+  local fokusKe = nil -- id tombol yang fokus pembaca layar dipindah ke sana setelah halaman tersusun ulang
   local render -- dideklarasikan dulu
+
+  -- id kontrol pertama sebuah entri menu (untuk memindahkan fokus ke item pertama)
+  local function idEntri(t)
+    if t[1] == "pilih" then return "p_" .. t[2]
+    elseif t[1] == "centang" then return "c_" .. t[2]
+    else return t[2] end
+  end
 
   local function segarkan()
     for _, p in ipairs(PILIHAN) do
@@ -3896,6 +3904,7 @@ bukaPengaturan = function()
       lanjutan = not lanjutan
       s.modeSetelan = lanjutan and "lanjutan" or "sederhana"
       if terbuka and not (lanjutan or SECS[terbuka].sederhana) then terbuka = nil end
+      fokusKe = "bMode"
       d.hide()
       render()
     end
@@ -3903,12 +3912,29 @@ bukaPengaturan = function()
       if ids["sec_" .. i] then
         ids["sec_" .. i].onClick = function()
           ambilCentang()
-          if terbuka == i then terbuka = nil else terbuka = i end
+          if terbuka == i then
+            terbuka = nil
+            fokusKe = "sec_" .. i -- menu ditutup, kursor balik ke nama menu itu
+          else
+            terbuka = i
+            local e1 = SECS[i].entri[1]
+            fokusKe = (e1 and idEntri(e1)) or ("sec_" .. i) -- menu dibuka, kursor ke item pertama
+          end
           d.hide()
           render()
         end
       end
     end
+
+    -- Pindahkan fokus pembaca layar ke tempat yang baru dibuka, supaya kursor tidak lari ke atas
+    if fokusKe and ids[fokusKe] then
+      local alih = ids[fokusKe]
+      nanti(150, function()
+        pcall(function() alih.performAccessibilityAction(64, nil) end) -- 64 = ACTION_ACCESSIBILITY_FOCUS
+        pcall(function() alih.sendAccessibilityEvent(8) end) -- 8 = TYPE_VIEW_FOCUSED, cadangan
+      end)
+    end
+    fokusKe = nil
 
     nd.show()
   end

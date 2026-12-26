@@ -40,6 +40,10 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   opsional (hanya earphone kabel, AudioTrack cepat, otomatis balik ke cara
   lama kalau HP tak dukung). Tombol "Format yang didukung HP ini" di menu
   Perekaman. Hanya plugin, pengolah tetap dex 15.
+- 3.22: Fokus pembaca layar tidak lari ke atas lagi. Saat satu menu dibuka,
+  kursor Jieshuo dipindah ke item pertama di dalam menu itu; saat menu
+  ditutup, kursor balik ke nama menu itu (pakai ACTION_ACCESSIBILITY_FOCUS,
+  jeda 150 ms setelah halaman tersusun). Hanya plugin, pengolah tetap dex 15.
 
 ## Riwayat nomor pengolah (dex)
 
