@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.17
+-- Perekam Suara Jieshuo versi 3.18
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.17"
+local VERSI = "3.18"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -72,7 +72,7 @@ local CTX = this or service
 REK = REK or { aktif = false }
 
 local berhentiSimpan, bukaPengaturan, mulaiRekam, pilih
-local tawarkanRapi, cariBelumRapi, rapikanSemua, cobaMikrofon
+local tawarkanRapi, cariBelumRapi, rapikanSemua, cobaMikrofon, tawarkanBagikan
 
 -- =====================================================
 -- ALAT BANTU
@@ -1631,7 +1631,7 @@ local function siapkan(R, s, modeTes)
     end
   else
     if R.format == "opus" then
-      R.path = namaUnik(dasar, ".opus")
+      R.path = namaUnik(dasar, ".ogg") -- wadah OGG, bisa diputar di WhatsApp
       local ok, err = pcall(siapkanEncoder, R, "opus")
       if not ok then
         catatLog("Opus gagal: " .. tostring(err))
@@ -1861,13 +1861,15 @@ local function selesaiAkhir(R)
   if R.s.perbarui == "1" then nanti(4000, function() REK.cekHarian(false) end) end
   if R.s.bagikan == "1" then
     pcall(function() service.shareFile(R.akhirPath) end)
-  end
-  -- Tawarkan merapikan (pembersih dalam) setelah rekaman tersimpan
-  if R.s.olah == "1" and R.s.rapi ~= "jangan" and R.akhirPath and File(R.akhirPath).exists() then
+  elseif R.s.olah == "1" and R.s.rapi ~= "jangan" and R.akhirPath and File(R.akhirPath).exists() then
+    -- Tawarkan merapikan dulu; tawaran Bagikan menyusul di dalam alur itu, dibersihkan atau tidak
     local jeda = R.s.rapi == "otomatis" and 1800 or 2600
     nanti(jeda, function()
       if tawarkanRapi then tawarkanRapi(R.akhirPath, R.s, nil) end
     end)
+  elseif R.akhirPath and File(R.akhirPath).exists() then
+    -- Tidak ada tawaran rapikan, tetapi tawaran Bagikan tetap muncul
+    if tawarkanBagikan then tawarkanBagikan(R.akhirPath) end
   end
 end
 
@@ -2315,7 +2317,10 @@ local EKS_AUDIO = { [".m4a"] = true, [".opus"] = true, [".wav"] = true, [".aac"]
 local BITRATE_RAPI = { hemat = 40000, sedang = 56000, jernih = 80000 }
 
 local function pathBersih(path)
-  return tanpaEkstensi(path) .. " bersih.m4a"
+  -- Hasil bersih mengikuti jenis sumber: Opus/OGG tetap .ogg, selain itu .m4a
+  local e = ekstensi(path)
+  local ext = (e == ".opus" or e == ".ogg") and ".ogg" or ".m4a"
+  return tanpaEkstensi(path) .. " bersih" .. ext
 end
 
 local function sudahBersih(path)
@@ -2489,14 +2494,31 @@ local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu)
     C.pb = C.p.buatPembersih(C.sr, bising, deru or 1, jelas or 1, ratakan or 0)
     C.out = pathBersih(path)
     local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
-    local efmt = MediaFormat.createAudioFormat("audio/mp4a-latm", C.sr, 1)
-    efmt.setInteger(MediaFormat.KEY_BIT_RATE, br)
-    efmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
-    efmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-    C.enc = MediaCodec.createEncoderByType("audio/mp4a-latm")
-    C.enc.configure(efmt, nil, nil, MediaCodec.CONFIGURE_FLAG_ENCODE)
-    C.enc.start()
-    C.mux = MediaMuxer(C.out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    -- Hasil bersih mengikuti format sumber: Opus tetap Opus (OGG), selain itu M4A
+    local outOpus = mime:find("opus") ~= nil
+    local okEnc = outOpus and pcall(function()
+      local efmt = MediaFormat.createAudioFormat("audio/opus", C.sr, 1)
+      efmt.setInteger(MediaFormat.KEY_BIT_RATE, br)
+      efmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+      C.enc = MediaCodec.createEncoderByType("audio/opus")
+      C.enc.configure(efmt, nil, nil, MediaCodec.CONFIGURE_FLAG_ENCODE)
+      C.enc.start()
+      C.mux = MediaMuxer(C.out, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+    end)
+    if not okEnc then
+      -- M4A (AAC), juga cadangan kalau Opus gagal di HP ini
+      pcall(function() if C.enc then C.enc.release() end end)
+      C.enc = nil
+      C.out = tanpaEkstensi(path) .. " bersih.m4a"
+      local efmt = MediaFormat.createAudioFormat("audio/mp4a-latm", C.sr, 1)
+      efmt.setInteger(MediaFormat.KEY_BIT_RATE, br)
+      efmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+      efmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+      C.enc = MediaCodec.createEncoderByType("audio/mp4a-latm")
+      C.enc.configure(efmt, nil, nil, MediaCodec.CONFIGURE_FLAG_ENCODE)
+      C.enc.start()
+      C.mux = MediaMuxer(C.out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    end
     C.track = -1
     C.info = MediaCodec.BufferInfo()
     C.dinfo = MediaCodec.BufferInfo()
@@ -2663,6 +2685,19 @@ local function dengarkanRekaman(path, lalu)
   dStop.show()
 end
 
+-- Tawaran berbagi untuk file apa pun (dibersihkan atau tidak). Opus kini .ogg, main di WhatsApp.
+tawarkanBagikan = function(path)
+  if not (path and File(path).exists()) then return end
+  nanti(1000, function()
+    pilih("Bagikan rekaman ini?", { "Ya, bagikan", "Tidak" }, function(i)
+      if i == 1 then
+        local okB = pcall(function() service.shareFile(path) end)
+        if not okB then bicara("Maaf, berbagi gagal dibuka.") end
+      end
+    end)
+  end)
+end
+
 tawarkanRapi = function(path, s, lalu)
   local bising = TINGKAT[s.bising] or 2
   local deru = TINGKAT2[s.dengung] or 1
@@ -2688,8 +2723,10 @@ tawarkanRapi = function(path, s, lalu)
       tandaiLewati(path)
       bicara("Baik, rekaman ini tidak ditawarkan lagi.")
       if lalu then lalu(false) end
+      tawarkanBagikan(path) -- tetap tawarkan bagikan walau tidak dibersihkan
     else
       if lalu then lalu(false) end
+      tawarkanBagikan(path) -- tetap tawarkan bagikan walau tidak dibersihkan
     end
   end)
 end
