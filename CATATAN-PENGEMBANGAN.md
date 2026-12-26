@@ -1,0 +1,64 @@
+# Catatan Pengembangan — Perekam Suara Jieshuo
+
+Berkas ini ada di repo privat (perekam-sumber). Isinya riwayat versi dan
+daftar rencana, supaya tidak ada yang tercecer lintas waktu. Tidak menyentuh
+kode plugin, jadi aman.
+
+Alur rilis: sunting `src/perekam.lua` → GitHub Action mengunci →
+terbit ke repo publik (pengolah-suara-jieshuo) → perbarui di HP.
+Mesin DSP ada di `Pengolah.java` (repo publik), dibangun jadi `pengolah.dex`;
+nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
+
+## Riwayat versi plugin
+
+- 3.5–3.6: Pembersih dalam (peredam bising offline, NR spektral).
+- 3.7: Perbaiki galat di HP (byte[] tidak punya .length di AndroLua).
+- 3.8: Pemotong deru rendah, tawaran Bagikan, getar diperkuat.
+- 3.9: Tingkat jeda dengar langsung (sempat bikin pantauan sunyi).
+- 3.10: EQ kejelasan mik jepit + leveler lembut.
+- 3.11: Perbaiki pantauan, pemilih sumber mik, Coba mikrofon, peringatan.
+- 3.12: Perbaiki baca versi pengolah ("3.10" terbaca benar); dengar langsung
+  hidup lagi (kabel & Bluetooth); ketukan pantau 15→10 ms.
+- 3.13: Jarak suara masuk (longgar..sangat dekat), Utamakan suara manusia,
+  leveler keras-rata di pembersih.
+- 3.14: Tawaran "Dengar dulu" sebelum dibersihkan, dengan tombol berhenti.
+- 3.15: Profil bunyi di log (lantai, pita, jenis bunyi, sifat).
+- 3.16: Ukur kemampuan HP lengkap (latensi rendah, sumber mik, efek, format
+  FLAC/AMR) + alat tersambung (BT/kabel/USB) beserta spesifikasinya.
+- 3.17: Seri & fitur Bluetooth HP; nama earphone di catatan tiap rekaman.
+- 3.18: Opus keluar .ogg; tawaran Bagikan selalu muncul (dibersihkan/tidak);
+  hasil bersih ikut format sumber.
+- 3.19: Bagikan mengubah Opus (.ogg) ke M4A dulu agar main di WhatsApp
+  (salin langsung, tanpa olah), lewat `kirimBagikan`.
+
+## Riwayat nomor pengolah (dex)
+
+- 10 = plugin 3.6, 11 = 3.8, 12 = 3.10, 13 = 3.13,
+  14 = 3.14 (profil bunyi), 15 = 3.15 (mode salin langsung `buatLewat`).
+
+## Rencana berikutnya
+
+### Paket navigasi (satu paket, diuji langsung di HP)
+- Gestur pintar: saat diam, satu gestur membuka panel dengan tombol Rekam di
+  atas; tombol Rekam menutup panel lalu merekam. Saat merekam, gestur menjeda.
+  Catatan: alur ini terjalin dengan pemulihan rekaman & jaring pengaman,
+  harus hati-hati.
+- Rombak setelan jadi 8 menu, tiap menu ada penjelasan, mode Sederhana &
+  Lanjutan. Pakai mekanisme `pilih` yang sudah ada agar aksesibilitas terjaga.
+- Dengar langsung kabel latensi rendah: jalur AudioTrack cepat (FAST), tetapi
+  ini jalur yang dulu bikin sunyi di 3.9 — buat sebagai pilihan (default mati)
+  dengan cadangan otomatis ke cara klasik.
+
+### Penyaring neural (proyek tersendiri, lebih besar)
+- Buang air mengalir & bising mirip suara yang menempel di bawah suara.
+  HP sanggup (pemakaian tenaga ~2–4%). Model gaya RNNoise di dex.
+
+### Tambahan kecil
+- Daftar format menyesuaikan encoder yang didukung HP.
+- Pertimbangkan keluaran AMR-WB (3GPP) / FLAC bila wadahnya didukung.
+- Codec & baterai Bluetooth (best-effort, sering terkunci izin).
+
+## Batas yang tidak bisa ditawar
+- Jeda earphone Bluetooth ~200 ms, sifat Bluetooth; hanya kabel yang bisa pendek.
+- Audio internal perangkat tidak bisa direkam dari plugin (perlu izin rekam layar).
+- Pengujian di HP sungguhan (suara, gestur, WhatsApp) hanya bisa dilakukan pengguna.
