@@ -30,13 +30,16 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   hasil bersih ikut format sumber.
 - 3.19: Bagikan mengubah Opus (.ogg) ke M4A dulu agar main di WhatsApp
   (salin langsung, tanpa olah), lewat `kirimBagikan`.
-- 3.20: Paket Navigasi. Setelan dirombak jadi 8 menu bertingkat (satu menu
-  terbuka sekali, tiap menu ada Simpan & Kembali) + mode Sederhana/Lanjutan.
-  Panel gestur opsional (default mati): saat plugin dibuka tampil menu pilihan
-  dengan Rekam di atas (Rekam, Rapikan lama, Pengaturan, Panduan). Dengar
-  langsung latensi rendah opsional (hanya earphone kabel, AudioTrack cepat,
-  otomatis balik ke cara lama kalau HP tak dukung). Tombol "Format yang
-  didukung HP ini" di menu Perekaman. Hanya plugin, pengolah tetap dex 15.
+- 3.20: Paket Navigasi (versi awal, tata letak kurang pas). Setelan jadi menu
+  terpisah per halaman — ternyata bukan yang diminta.
+- 3.21: Paket Navigasi diperbaiki. Buka plugin langsung ke beranda Pengaturan
+  (tidak langsung merekam); tombol Mulai rekam ada paling atas. 8 menu
+  akordeon: ketuk nama menu, isinya buka di halaman yang sama; buka menu lain,
+  yang tadi menutup sendiri (satu terbuka sekali). Satu tombol Simpan di bawah
+  (bukan per menu). Mode Sederhana/Lanjutan. Dengar langsung latensi rendah
+  opsional (hanya earphone kabel, AudioTrack cepat, otomatis balik ke cara
+  lama kalau HP tak dukung). Tombol "Format yang didukung HP ini" di menu
+  Perekaman. Hanya plugin, pengolah tetap dex 15.
 
 ## Riwayat nomor pengolah (dex)
 

@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.20"
+local VERSI = "3.21"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -225,7 +225,7 @@ local AWAL = {
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0",
-  panelGestur = "0", latensiRendah = "0", modeSetelan = "lanjutan",
+  latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   rapiJelas = "sedang", rapiRatakan = "1",
@@ -238,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "panelGestur", "latensiRendah", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "latensiRendah", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -372,7 +372,6 @@ local TAMPILAN = {
   { "centang", "nama", "Beri nama saat selesai" },
 
   { "judul", "Profil dan Sistem" },
-  { "centang", "panelGestur", "Panel gestur, saat plugin dibuka tampilkan menu pilihan (Rekam di atas) alih-alih langsung merekam" },
   { "centang", "suara", "Suara dan getar saat mulai dan berhenti" },
   { "pilih", "getarKuat" },
   { "centang", "bacakan", "Bacakan durasi dan ukuran file saat selesai" },
@@ -3517,6 +3516,7 @@ end
 bukaPengaturan = function()
   local s, ada = muatSetelan()
   local lanjutan = (s.modeSetelan ~= "sederhana")
+  local terbuka = nil -- indeks menu yang sedang terbuka (nil = tidak ada)
 
   -- Pecah TAMPILAN jadi bagian-bagian, satu per "judul"
   local SECS = {}
@@ -3532,11 +3532,31 @@ bukaPengaturan = function()
     end
   end
 
-  local tampilDaftar  -- dideklarasikan dulu, diisi di bawah
+  local d, ids
+  local daftarCentang = {} -- centang yang sedang tampil (hanya menu yang terbuka)
+  local render -- dideklarasikan dulu
 
-  -- Memasang semua handler yang mungkin ada pada sebuah dialog.
-  -- Tiap handler dijaga "if ids[...]" supaya aman walau tombolnya tidak ada.
-  local function pasangHandler(ids, d, segarkan, ambilCentang)
+  local function segarkan()
+    for _, p in ipairs(PILIHAN) do
+      local b = ids["p_" .. p.kunci]
+      if b then
+        local lbl = labelDari(p, s[p.kunci], s)
+        if p.kunci == "kunci" and s.kunci == "kalibrasi" and s.kunciTempat ~= "" then lbl = lbl .. ", terakhir " .. tostring(s.kunciTempat) end
+        b.setText(p.judul .. ": " .. lbl .. ". Ketuk untuk mengganti")
+      end
+    end
+    for _, k in ipairs(daftarCentang) do
+      if ids["c_" .. k] then ids["c_" .. k].setChecked(s[k] == "1") end
+    end
+  end
+  local function ambilCentang()
+    for _, k in ipairs(daftarCentang) do
+      if ids["c_" .. k] then s[k] = ids["c_" .. k].isChecked() and "1" or "0" end
+    end
+  end
+
+  -- Memasang handler untuk kontrol dan tindakan yang sedang tampil (dijaga if ids[...]).
+  local function pasangHandler()
     for _, p in ipairs(PILIHAN) do
       local b = ids["p_" .. p.kunci]
       if b then
@@ -3591,7 +3611,6 @@ bukaPengaturan = function()
       end
     end
 
-    -- Mengubah penyamaan volume juga membuat gaya menjadi Atur sendiri
     if ids.c_ratakan then
       ids.c_ratakan.onClick = function()
         ambilCentang()
@@ -3803,79 +3822,36 @@ bukaPengaturan = function()
     end
   end
 
-  -- Membangun segarkan/ambilCentang untuk kumpulan centang tertentu di satu dialog
-  local function buatSegar(ids, daftarCentang)
-    local function segarkan()
-      for _, p in ipairs(PILIHAN) do
-        local b = ids["p_" .. p.kunci]
-        if b then
-          local lbl = labelDari(p, s[p.kunci], s)
-          if p.kunci == "kunci" and s.kunci == "kalibrasi" and s.kunciTempat ~= "" then lbl = lbl .. ", terakhir " .. tostring(s.kunciTempat) end
-          b.setText(p.judul .. ": " .. lbl .. ". Ketuk untuk mengganti")
-        end
-      end
-      for _, k in ipairs(daftarCentang) do
-        if ids["c_" .. k] then ids["c_" .. k].setChecked(s[k] == "1") end
-      end
-    end
-    local function ambilCentang()
-      for _, k in ipairs(daftarCentang) do
-        if ids["c_" .. k] then s[k] = ids["c_" .. k].isChecked() and "1" or "0" end
-      end
-    end
-    return segarkan, ambilCentang
-  end
-
-  -- Halaman satu bagian (menu drill-down): isinya + Simpan + Kembali + Tutup
-  local function bukaBagian(sec)
-    local ids = {}
-    local daftarCentang = {}
+  render = function()
+    ids = {}
+    daftarCentang = {}
     local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
-    table.insert(isi, { TextView, text = sec.judul, layout_width = "fill", padding = "8dp", textSize = "18sp" })
-    for _, t in ipairs(sec.entri) do
-      if t[1] == "pilih" then
-        table.insert(isi, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
-      elseif t[1] == "centang" then
-        table.insert(isi, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
-        table.insert(daftarCentang, t[2])
-      elseif t[1] == "tombol" then
-        table.insert(isi, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
-      end
-    end
-    table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
-    table.insert(isi, { Button, id = "bKembali", text = "Kembali ke daftar menu", layout_width = "fill", allCaps = false })
-    table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
-
-    local d = LuaDialog(CTX)
-    d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
-    d.setTitle(sec.judul)
-
-    local segarkan, ambilCentang = buatSegar(ids, daftarCentang)
-    segarkan()
-    pasangHandler(ids, d, segarkan, ambilCentang)
-    ids.bKembali.onClick = function()
-      ambilCentang()
-      d.hide()
-      tampilDaftar()
-    end
-    d.show()
-    bicara(sec.judul .. ". " .. #sec.entri .. " pengaturan.")
-  end
-
-  -- Halaman utama: toggle mode + daftar menu + tindakan umum
-  tampilDaftar = function()
-    local ids = {}
-    local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
-    local pengantar = "Pilih menu untuk membukanya. Satu menu terbuka sekali. Di tiap menu ada Simpan dan Kembali."
+    local pengantar = "Ketuk Mulai rekam untuk merekam. Ketuk nama menu untuk membuka pengaturannya; kalau buka menu lain, yang tadi menutup sendiri. Tombol Simpan ada di bawah."
     if not ada then pengantar = "Selamat datang. " .. pengantar end
     table.insert(isi, { TextView, text = pengantar, layout_width = "fill", padding = "4dp" })
+    table.insert(isi, { Button, id = "bRekam", text = "Mulai rekam sekarang", layout_width = "fill", allCaps = false })
+    local belum = {}
+    pcall(function() belum = cariBelumRapi() end)
+    if #belum > 0 then
+      table.insert(isi, { TextView, text = "Ada " .. #belum .. " rekaman belum dirapikan. Buka menu Hasil dan Berbagi untuk merapikan.", layout_width = "fill", padding = "4dp" })
+    end
     table.insert(isi, { Button, id = "bMode", layout_width = "fill", allCaps = false })
 
-    local tampilSec = {}
     for i, sec in ipairs(SECS) do
       if lanjutan or sec.sederhana then
-        tampilSec[#tampilSec + 1] = i
-        table.insert(isi, { Button, id = "sec_" .. i, text = "Menu: " .. sec.judul, layout_width = "fill", allCaps = false })
+        table.insert(isi, { Button, id = "sec_" .. i, layout_width = "fill", allCaps = false })
+        if terbuka == i then
+          for _, t in ipairs(sec.entri) do
+            if t[1] == "pilih" then
+              table.insert(isi, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
+            elseif t[1] == "centang" then
+              table.insert(isi, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
+              table.insert(daftarCentang, t[2])
+            elseif t[1] == "tombol" then
+              table.insert(isi, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
+            end
+          end
+        end
       end
     end
 
@@ -3886,38 +3862,58 @@ bukaPengaturan = function()
     table.insert(isi, { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false })
     table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
 
-    local d = LuaDialog(CTX)
-    d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
-    d.setTitle("Pengaturan Perekam Suara")
+    local nd = LuaDialog(CTX)
+    nd.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
+    nd.setTitle("Pengaturan Perekam Suara")
+    d = nd
 
-    local function labelMode()
-      if lanjutan then
-        ids.bMode.setText("Mode: Lanjutan, semua menu. Ketuk untuk Sederhana")
-      else
-        ids.bMode.setText("Mode: Sederhana, menu penting saja. Ketuk untuk Lanjutan")
+    if lanjutan then
+      ids.bMode.setText("Mode: Lanjutan, semua menu. Ketuk untuk Sederhana")
+    else
+      ids.bMode.setText("Mode: Sederhana, menu penting saja. Ketuk untuk Lanjutan")
+    end
+    for i, sec in ipairs(SECS) do
+      if ids["sec_" .. i] then
+        if terbuka == i then
+          ids["sec_" .. i].setText("Menu " .. sec.judul .. ", terbuka. Ketuk untuk menutup")
+        else
+          ids["sec_" .. i].setText("Menu " .. sec.judul .. ". Ketuk untuk membuka")
+        end
       end
     end
-    labelMode()
 
-    local segarkan, ambilCentang = buatSegar(ids, {})
-    pasangHandler(ids, d, segarkan, ambilCentang)
+    segarkan()
+    pasangHandler()
 
+    ids.bRekam.onClick = function()
+      ambilCentang()
+      pcall(simpanSetelan, s)
+      d.hide()
+      mulaiRekam(s, false)
+    end
     ids.bMode.onClick = function()
+      ambilCentang()
       lanjutan = not lanjutan
       s.modeSetelan = lanjutan and "lanjutan" or "sederhana"
+      if terbuka and not (lanjutan or SECS[terbuka].sederhana) then terbuka = nil end
       d.hide()
-      tampilDaftar()
+      render()
     end
-    for _, i in ipairs(tampilSec) do
-      ids["sec_" .. i].onClick = function()
-        d.hide()
-        bukaBagian(SECS[i])
+    for i in ipairs(SECS) do
+      if ids["sec_" .. i] then
+        ids["sec_" .. i].onClick = function()
+          ambilCentang()
+          if terbuka == i then terbuka = nil else terbuka = i end
+          d.hide()
+          render()
+        end
       end
     end
-    d.show()
+
+    nd.show()
   end
 
-  tampilDaftar()
+  render()
 end
 
 local function lanjutkan(R, ucapan)
@@ -3996,31 +3992,6 @@ end
 -- =====================================================
 -- JALUR UTAMA
 -- =====================================================
--- Panel gestur: menu pilihan saat plugin dibuka, Rekam selalu di atas.
-local function panelUtama(s)
-  local belum = {}
-  pcall(function() belum = cariBelumRapi() end)
-  local item, aksi = {}, {}
-  local function tambah(teks, kode) item[#item + 1] = teks; aksi[#aksi + 1] = kode end
-  tambah("Mulai rekam sekarang", "rekam")
-  if #belum > 0 then tambah("Rapikan " .. #belum .. " rekaman lama", "rapikan") end
-  tambah("Pengaturan", "atur")
-  tambah("Panduan penggunaan", "panduan")
-  tambah("Tutup", "tutup")
-  pilih("Perekam Suara Jieshuo", item, function(i)
-    local a = aksi[i]
-    if a == "rekam" then
-      mulaiRekam(s, false)
-    elseif a == "rapikan" then
-      rapikanSemua(belum, s)
-    elseif a == "atur" then
-      bukaPengaturan()
-    elseif a == "panduan" then
-      bukaPanduan()
-    end
-  end)
-end
-
 local function utama()
   if not REK.handler then REK.handler = Handler(Looper.getMainLooper()) end
   pcall(function()
@@ -4065,25 +4036,9 @@ local function utama()
     end)
     return
   end
-  -- Panel gestur: tampilkan menu pilihan dengan Rekam di atas
-  if s.panelGestur == "1" then
-    panelUtama(s)
-    return
-  end
-  -- Jaring pengaman: ingatkan rekaman yang belum dirapikan
-  if s.rapiPindai == "1" and s.rapi ~= "jangan" then
-    local belum = cariBelumRapi()
-    if #belum > 0 then
-      pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
-        "Mulai rekam sekarang",
-        "Rapikan " .. #belum .. " rekaman itu dulu",
-      }, function(i)
-        if i == 2 then rapikanSemua(belum, s) else mulaiRekam(s, false) end
-      end)
-      return
-    end
-  end
-  mulaiRekam(s, false)
+  -- Buka beranda Pengaturan. Tombol Mulai rekam ada paling atas di sana.
+  -- Plugin tidak langsung merekam saat dibuka.
+  bukaPengaturan()
 end
 
 local ok, err = xpcall(utama, function(e)
