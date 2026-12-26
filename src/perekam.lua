@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.25"
+local VERSI = "3.26"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -387,6 +387,7 @@ local TAMPILAN = {
   { "tombol", "bTesSuara", "Tes suara pemberitahuan" },
   { "centang", "perbarui", "Periksa pembaruan otomatis, sekali sehari" },
   { "tombol", "bPeriksaHP", "Periksa kemampuan HP" },
+  { "tombol", "bStatusFitur", "Laporan status fitur, apa yang dipakai dan belum" },
   { "tombol", "bLaporan", "Buat dan kirim laporan ke email" },
   { "tombol", "bPerbaruiPlugin", "Perbarui plugin sekarang" },
   { "tombol", "bPerbarui", "Perbarui pengolah suara sekarang" },
@@ -3290,6 +3291,90 @@ local function cekKemampuan()
   return L
 end
 
+-- Laporan status fitur: untuk tiap kemampuan, apakah DIPAKAI, tersedia tapi belum
+-- dipakai, atau tidak didukung HP. Supaya ketahuan sampai di mana ekstensi ini
+-- memanfaatkan HP, dan bagian mana yang masih bisa ditingkatkan.
+local function laporanStatusFitur(s)
+  local L = {}
+  local function t(x) L[#L + 1] = x end
+  local nDipakai, nBelum, nTidak = 0, 0, 0
+  local function tandai(dipakai, tersedia)
+    if not tersedia then nTidak = nTidak + 1; return "tidak didukung HP"
+    elseif dipakai then nDipakai = nDipakai + 1; return "DIPAKAI"
+    else nBelum = nBelum + 1; return "tersedia, belum dipakai" end
+  end
+  local function efekAda(cls)
+    local ok, v = pcall(function() return cls.isAvailable() end)
+    return ok and v
+  end
+  -- Nama efek yang ada di HP (untuk cek efek pemantauan)
+  local efekNama = {}
+  pcall(function()
+    local AE = luajava.bindClass("android.media.audiofx.AudioEffect")
+    for _, d in ipairs(luajava.astable(AE.queryEffects())) do
+      efekNama[tostring(d.name or ""):lower()] = true
+    end
+  end)
+  local function efekPunya(kata)
+    for nm in pairs(efekNama) do if nm:find(kata, 1, true) then return true end end
+    return false
+  end
+
+  t("== TANGKAPAN SUARA (saat merekam) ==")
+  t("Penghilang bising bawaan HP: " .. tandai(s.ns == "1", efekAda(NoiseSuppressor)))
+  t("Peredam gema bawaan HP: " .. tandai(s.aec == "1", efekAda(AcousticEchoCanceler)))
+  t("Penguat suara bawaan HP (AGC): " .. tandai(s.agc == "1", efekAda(AutomaticGainControl)))
+
+  t("== PENGOLAHAN SUARA (perangkat lunak, selalu bisa) ==")
+  local olah = s.olah == "1"
+  t("Penghilang bising cerdas: " .. tandai(olah and s.bising ~= "mati", true))
+  t("Penyaring dengung dan angin: " .. tandai(olah and s.dengung ~= "mati", true))
+  t("Penjernih suara: " .. tandai(olah and s.jelas ~= "mati", true))
+  t("Pengurang desis: " .. tandai(olah and s.desis ~= "mati", true))
+  t("Pengatur bass: " .. tandai(olah and s.bass ~= "0", true))
+  t("Pengatur treble: " .. tandai(olah and s.treble ~= "0", true))
+  t("Pengunci suara dekat: " .. tandai(olah and s.kunci ~= "mati", true))
+  t("Jarak suara masuk: " .. tandai(olah and s.jarakMasuk ~= "longgar", true))
+  t("Utamakan suara manusia: " .. tandai(olah and s.suaraOrang == "1", true))
+  t("Penyama volume (leveler): " .. tandai(olah and s.ratakan == "1", true))
+  t("Penguat digital: " .. tandai(olah and s.penguat ~= "0", true))
+  -- Penyaring neural (butuh pengolah nomor 16 ke atas)
+  local nomorDex = 0
+  pcall(function()
+    nomorDex = tonumber(((bacaTeks(File(folderPustaka(), "versi.txt").getAbsolutePath()) or ""):match("%d+")) or "") or 0
+  end)
+  if nomorDex < 16 then
+    nBelum = nBelum + 1
+    t("Penyaring neural (saat merapikan): pengolah masih nomor " .. nomorDex .. ", butuh nomor 16")
+  else
+    t("Penyaring neural (saat merapikan): " .. tandai(s.neural and s.neural ~= "mati", true))
+  end
+
+  t("== PEMANTAUAN (dengar langsung) ==")
+  t("Dengar langsung: " .. tandai(s.dengar ~= "mati", true))
+  local lowlat = false
+  pcall(function() lowlat = service.getPackageManager().hasSystemFeature("android.hardware.audio.low_latency") end)
+  t("Jeda pendek, latensi rendah (hanya kabel atau USB): " .. tandai(s.latensiRendah == "1", lowlat))
+  t("Penguat kekerasan pemantauan (Loudness Enhancer): " ..
+    (efekPunya("loudness") and "tersedia untuk pemantauan, belum dipakai" or "tidak ada"))
+  t("Perata dinamis pemantauan (DynamicsProcessing): " ..
+    (efekPunya("dynamicsprocessing") and "tersedia untuk pemantauan, belum dipakai" or "tidak ada"))
+
+  t("== FORMAT SIMPAN ==")
+  t("Format dipakai sekarang: " .. tostring(s.format))
+  t("Bisa dipilih: M4A, Opus, WAV")
+  t("Encoder ada tapi belum dipakai: FLAC dan AMR-WB (Android tak punya wadah FLAC yang mudah)")
+
+  t("== BLUETOOTH ==")
+  t("Seri dan baterai Bluetooth: lihat di Periksa kemampuan HP")
+  t("Codec Bluetooth aktif (SBC, AAC, aptX, LDAC): terkunci Android, tidak bisa dibaca dari plugin")
+
+  t("== RINGKASAN ==")
+  t("Dipakai: " .. nDipakai .. " fitur. Tersedia tapi belum dipakai: " .. nBelum ..
+    ". Tidak didukung HP: " .. nTidak .. ".")
+  return L
+end
+
 local function buatLaporan()
   local L = { "LAPORAN PEREKAM SUARA JIESHUO", "Dibuat: " .. waktuSekarang("dd-MM-yyyy HH:mm:ss"), "",
     "KEMAMPUAN HP:" }
@@ -3822,6 +3907,18 @@ bukaPengaturan = function()
         local L = cekFormatHP()
         for _, x in ipairs(L) do catatLog("Format HP: " .. x) end
         tampilTeks("Format yang didukung HP ini", table.concat(L, "\n"))
+      end)
+    end
+  end
+
+  if ids.bStatusFitur then
+    ids.bStatusFitur.onClick = function()
+      bicara("Menyiapkan laporan status fitur.")
+      nanti(400, function()
+        local L = laporanStatusFitur(s)
+        catatLog("Laporan status fitur:")
+        for _, x in ipairs(L) do catatLog("  " .. x) end
+        tampilTeks("Status fitur, apa yang dipakai", table.concat(L, "\n"))
       end)
     end
   end

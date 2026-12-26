@@ -52,6 +52,12 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   120 dan 350 ms. Jaring pengaman: kalaupun dorongan gagal, kursor tetap diam
   di nama menu yang diketuk, tidak melompat. Hanya plugin, pengolah tetap dex 15.
 
+- 3.26: Tombol "Laporan status fitur" di menu Profil dan Sistem. Untuk tiap
+  kemampuan (efek bawaan, pengolahan software, neural, pemantauan, format,
+  Bluetooth) ditandai DIPAKAI / tersedia belum dipakai / tidak didukung, plus
+  ringkasan jumlah. Ikut tercatat di log. Catatan jujur: Loudness Enhancer &
+  DynamicsProcessing itu efek keluaran (pemantauan), bukan untuk file; codec
+  Bluetooth aktif terkunci Android; FLAC tak punya wadah mudah. Hanya plugin.
 - 3.25: Catatan log untuk penyaring neural: tulis "Penyaring neural AKTIF ...
   kekuatan ..., 48 kHz" saat jalan, atau "dilewati: ... bukan 48 kHz" / "gagal
   dinyalakan" supaya bisa diperiksa dari log. Hanya plugin.
