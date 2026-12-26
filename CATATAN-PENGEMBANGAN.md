@@ -52,6 +52,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   120 dan 350 ms. Jaring pengaman: kalaupun dorongan gagal, kursor tetap diam
   di nama menu yang diketuk, tidak melompat. Hanya plugin, pengolah tetap dex 15.
 
+- 3.25: Catatan log untuk penyaring neural: tulis "Penyaring neural AKTIF ...
+  kekuatan ..., 48 kHz" saat jalan, atau "dilewati: ... bukan 48 kHz" / "gagal
+  dinyalakan" supaya bisa diperiksa dari log. Hanya plugin.
 - 3.24: Penyaring neural (RNNoise) bisa dipilih saat merapikan. Setelan baru
   "neural" (mati/ringan/sedang/penuh) di menu Hasil dan Berbagi. Butuh pengolah
   dex >= 16 (NOMOR_PENGOLAH_MIN naik ke 16). Mesin RNNoise ada di pengolah 3.16.

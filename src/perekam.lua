@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.24"
+local VERSI = "3.25"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -2548,9 +2548,19 @@ local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu,
     C.p = kelas.newInstance()
     C.pb = (opsi and opsi.lewat) and C.p.buatLewat(C.sr)
       or C.p.buatPembersih(C.sr, bising, deru or 1, jelas or 1, ratakan or 0)
-    -- Penyaring neural (hanya saat merapikan, bukan transcode; pengolah mengatur sendiri gate 48 kHz)
+    -- Penyaring neural (hanya saat merapikan, bukan transcode). Hanya 48 kHz; selain itu dilewati.
     if not (opsi and opsi.lewat) and opsi and (opsi.neural or 0) > 0 then
-      pcall(function() C.pb.aturNeural(opsi.neural) end)
+      local namaN = ({ "ringan", "sedang", "penuh" })[opsi.neural] or tostring(opsi.neural)
+      if C.sr == 48000 then
+        local okN = pcall(function() C.pb.aturNeural(opsi.neural) end)
+        if okN then
+          catatLog("Penyaring neural AKTIF saat merapikan, kekuatan " .. namaN .. ", 48 kHz")
+        else
+          catatLog("Penyaring neural gagal dinyalakan (pengolah mungkin belum nomor 16), dilewati")
+        end
+      else
+        catatLog("Penyaring neural dilewati: rekaman " .. tostring(C.sr) .. " Hz, bukan 48 kHz")
+      end
     end
     C.out = (opsi and opsi.out) or pathBersih(path)
     local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
