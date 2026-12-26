@@ -134,3 +134,8 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 
 ## 3.32 (pengolah dex 20)
 - Tambah AGC V2 (perata volume otomatis): efek vendor Samsung "Automatic Gain Control V2" dipasang ke sesi AudioRecord lewat UUID (luajava.newInstance). Setelan centang "agc2", default mati. Gagal/tidak didukung dilaporkan rapi (jalur tersembunyi Android bisa ditolak di Android baru). Status report menambah baris AGC V2.
+
+## 3.33 (pengolah dex 20)
+- Kalibrasi jadi 15 detik (5 diam + 10 bicara), dengan getar aba-aba di detik 5 (jatuh di sela antar-jendela, tak mengotori ukuran). Jendela diam 1.0-4.8, bicara 5.5-14.8.
+- Kalibrasi pintar kini juga menyetel Mode air (deteksi bising lebar/air-kerumunan), Pengurang desis (pita tinggi), dan kekerasan (penguat digital dari tingkat suara terukur). Disimpan & diterapkan per tempat.
+- Tawaran kalibrasi sebelum merekam: centang "tawarKal"; tekan Mulai rekam -> tanya "Kalibrasi dulu 15 detik" atau "Langsung rekam".

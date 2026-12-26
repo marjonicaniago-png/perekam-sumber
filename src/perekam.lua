@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.32"
+local VERSI = "3.33"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -217,7 +217,7 @@ end
 -- =====================================================
 local AWAL = {
   format = "m4a", kualitas = "tinggi", mik = "otomatis", mikSumber = "otomatis", saluran = "mono", batas = "0",
-  ns = "1", agc = "0", agc2 = "0", aec = "0", peringatan = "1", telepon = "1",
+  ns = "1", agc = "0", agc2 = "0", aec = "0", peringatan = "1", telepon = "1", tawarKal = "0",
   bagikan = "0", suara = "1", bacakan = "1", pengingat = "0", nama = "0",
   -- Pengolah suara (awal = gaya Kajian di masjid)
   olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", jelas = "sedang", bass = "-2",
@@ -238,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "skenario", "latensiRendah", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -371,7 +371,7 @@ local TAMPILAN = {
   { "pilih", "kunci" }, { "pilih", "kunciKuat" },
   { "pilih", "neuralRekam" },
   { "pilih", "air" },
-  { "tombol", "bKalibrasi", "Kalibrasi pengunci suara dekat, 10 detik" },
+  { "tombol", "bKalibrasi", "Kalibrasi pengunci suara dekat, 15 detik" },
   { "tombol", "bTempat", "Tempat kalibrasi tersimpan" },
 
   { "judul", "Jarak dan Arah" },
@@ -389,6 +389,7 @@ local TAMPILAN = {
   { "pilih", "format" }, { "pilih", "kualitas" },
   { "pilih", "dengar" }, { "pilih", "jedaDengar" },
   { "centang", "latensiRendah", "Dengar langsung latensi rendah, hanya earphone kabel. Suara Anda terdengar lebih cepat, tapi kalau HP tidak mendukung otomatis kembali ke cara biasa" },
+  { "centang", "tawarKal", "Tawarkan kalibrasi dulu setiap sebelum merekam" },
   { "tombol", "bFormatHP", "Format yang didukung HP ini" },
 
   { "judul", "Hasil dan Berbagi" },
@@ -932,11 +933,14 @@ local function tentukanPengunci(s, R)
         s2.kunciDb = t.db
         R.infoKunci = "Memakai kalibrasi " .. t.nama
       end
-      if t.bising or t.dengung or t.jelas then
+      if t.bising or t.dengung or t.jelas or t.air or t.desis or t.penguat then
         s2.gaya = "sendiri"
         if t.bising then s2.bising = t.bising end
         if t.dengung then s2.dengung = t.dengung end
         if t.jelas then s2.jelas = t.jelas end
+        if t.air then s2.air = t.air end
+        if t.desis then s2.desis = t.desis end
+        if t.penguat then s2.penguat = t.penguat end
       end
     else
       s2.kunci = "otomatis"
@@ -1265,8 +1269,10 @@ local function periksaBerkala(R)
     end)
   end
 
-  -- Tes bandingkan 7 detik, kalibrasi 10 detik
-  if R.tes and R.ditulis / R.bpdIn >= (R.kal and 10 or 7) then berhentiSimpan() return end
+  -- Aba-aba getar di detik 5 kalibrasi: tanda mulai bicara (jatuh di sela antar-jendela, tak mengotori ukuran)
+  if R.kal and not R.kalGetar and R.ditulis / R.bpdIn >= 5 then R.kalGetar = true; pcall(getar) end
+  -- Tes bandingkan 7 detik, kalibrasi 15 detik
+  if R.tes and R.ditulis / R.bpdIn >= (R.kal and 15 or 7) then berhentiSimpan() return end
 
   -- Dengar langsung, mikrofon dibungkam, dan suhu HP (tiap 3 detik)
   if not R.tes and now >= (R.cek3Ms or 0) then
@@ -2126,7 +2132,10 @@ local function simpanKalibrasiTempat(nilaiDb, profil, lalu)
     local rec
     if iDekat then rec = daftar[iDekat] else rec = { }; daftar[#daftar + 1] = rec end
     rec.nama = nama; rec.lat = lat; rec.lon = lon; rec.db = nilaiDb
-    if profil then rec.bising = profil.bising; rec.dengung = profil.dengung; rec.jelas = profil.jelas end
+    if profil then
+      rec.bising = profil.bising; rec.dengung = profil.dengung; rec.jelas = profil.jelas
+      rec.air = profil.air; rec.desis = profil.desis; rec.penguat = profil.penguat
+    end
     pcall(simpanTempat, daftar)
     local st = muatSetelan()
     st.kunci = "kalibrasi"
@@ -2136,6 +2145,9 @@ local function simpanKalibrasiTempat(nilaiDb, profil, lalu)
     if profil then
       st.gaya = "sendiri"
       st.bising = profil.bising; st.dengung = profil.dengung; st.jelas = profil.jelas
+      if profil.air then st.air = profil.air end
+      if profil.desis then st.desis = profil.desis end
+      if profil.penguat then st.penguat = profil.penguat end
     end
     pcall(simpanSetelan, st)
     catatLog("Kalibrasi disimpan untuk sebuah tempat" .. (lat and ", dengan lokasi" or ", tanpa lokasi (" .. tostring(alasan) .. ")"))
@@ -2180,8 +2192,8 @@ local function analisaProfil(R)
   if not R.olah or not File(FILE_TES).exists() then return nil end
   local ch = R.chRaf or 1
   local ok, profil, desc = pcall(function()
-    local dBuf, dN = segBytes(FILE_TES, ch, 0.8, 2.8)
-    local sBuf, sN = segBytes(FILE_TES, ch, 3.5, 9.5)
+    local dBuf, dN = segBytes(FILE_TES, ch, 1.0, 4.8)
+    local sBuf, sN = segBytes(FILE_TES, ch, 5.5, 14.8)
     if dN < 2000 or sN < 2000 then return nil end
     local nAll  = R.olah.bandDb(dBuf, dN, SAMPLE_RATE, ch, 20, 16000)
     local nLow  = R.olah.bandDb(dBuf, dN, SAMPLE_RATE, ch, 80, 300)
@@ -2192,14 +2204,21 @@ local function analisaProfil(R)
     local dengung = (nLow - nHigh) > 12 and "kuat" or "ringan"
     local selPres = vLow - vPres
     local jelas = selPres > 16 and "kuat" or (selPres > 8 and "sedang" or "mati")
-    catatLog(string.format("Kalibrasi pintar: bising %.0f dB (rendah %.0f, tinggi %.0f), suara rendah %.0f presence %.0f. Pilih peredam %s, gemuruh %s, penjernih %s",
-      nAll, nLow, nHigh, vLow, vPres, bising, dengung, jelas))
+    -- Bising lebar terus-menerus (air/kerumunan): energi tinggi tidak jauh di bawah rata-rata
+    local lebar = nHigh >= nAll - 14
+    local air = (lebar and nAll > -40) and "penuh" or (lebar and nAll > -48 and "sedang" or (lebar and nAll > -54 and "ringan" or "mati"))
+    -- Desis frekuensi tinggi
+    local desis = nHigh > -42 and "kuat" or (nHigh > -52 and "ringan" or "mati")
+    catatLog(string.format("Kalibrasi pintar: bising %.0f dB (rendah %.0f, tinggi %.0f), suara rendah %.0f presence %.0f. Pilih peredam %s, gemuruh %s, penjernih %s, air %s, desis %s",
+      nAll, nLow, nHigh, vLow, vPres, bising, dengung, jelas, air, desis))
     local ramai = nAll > -40 and "Tempat ramai" or (nAll > -50 and "Tempat agak ramai" or "Tempat cukup tenang")
     local gem = dengung == "kuat" and "banyak gemuruh rendah" or "bising cukup rata"
     local terang = jelas == "kuat" and "suara agak ngebas" or (jelas == "sedang" and "suara normal" or "suara sudah terang")
-    local d = ramai .. ", " .. gem .. ", " .. terang ..
-      ". Saya setel peredam " .. bising .. ", pemotong gemuruh " .. dengung .. ", penjernih " .. jelas .. "."
-    return { bising = bising, dengung = dengung, jelas = jelas }, d
+    local airTxt = air ~= "mati" and (", ada bising lebar seperti air, mode air " .. air) or ""
+    local d = ramai .. ", " .. gem .. ", " .. terang .. airTxt ..
+      ". Saya setel peredam " .. bising .. ", pemotong gemuruh " .. dengung .. ", penjernih " .. jelas ..
+      (air ~= "mati" and (", mode air " .. air) or "") .. (desis ~= "mati" and (", pengurang desis " .. desis) or "") .. "."
+    return { bising = bising, dengung = dengung, jelas = jelas, air = air, desis = desis }, d
   end)
   if ok and profil then return profil, desc end
   return nil
@@ -2215,8 +2234,8 @@ local function selesaiKalibrasi(R)
   if ok then
     for i, v in ipairs(lv) do
       local t = (i - 1) / 10
-      if t >= 0.8 and t < 2.8 then diam[#diam + 1] = v end
-      if t >= 3.5 then ucap[#ucap + 1] = v end
+      if t >= 1.0 and t < 4.8 then diam[#diam + 1] = v end
+      if t >= 5.5 then ucap[#ucap + 1] = v end
     end
   end
   local bising, suara = persentil(diam, 0.5), persentil(ucap, 0.8)
@@ -2232,6 +2251,12 @@ local function selesaiKalibrasi(R)
   local selisih = suara - bising
   catatLog(string.format("Kalibrasi %s: bising %.1f dB, suara bicara %.1f dB, selisih %.1f dB",
     pakaiOlah and "suara olahan" or "suara mentah", bising, suara, selisih))
+  -- Kekerasan: setel penguat digital dari tingkat suara terukur (makin pelan, makin didorong)
+  local penguat = suara < -30 and "9" or (suara < -26 and "6" or (suara < -22 and "3" or "0"))
+  if profil then
+    profil.penguat = penguat
+    catatLog("Kalibrasi kekerasan: suara " .. string.format("%.0f", suara) .. " dB, penguat digital disetel ke " .. penguat)
+  end
   -- Batas lebih dekat ke bising: 30 persen dari jarak bising ke suara
   local batas = bising + 0.3 * selisih
   local teksBatas = string.format("%.1f", batas)
@@ -4035,7 +4060,7 @@ bukaPengaturan = function()
       salinan.neuralRekam = "mati" -- kalibrasi harus mengukur suara mentah, bukan hasil neural
       salinan.air = "mati"         -- begitu pula mode air
       if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
-      bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
+      bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 5 detik. Begitu HP bergetar, bicara biasa selama 10 detik.")
       nanti(8000, function() mulaiRekam(salinan, "kal") end)
     end
   end
@@ -4161,8 +4186,25 @@ bukaPengaturan = function()
   ids.bRekam.onClick = function()
     ambilCentang()
     pcall(simpanSetelan, s)
-    d.hide()
-    mulaiRekam(s, false)
+    if s.tawarKal == "1" then
+      pilih("Sebelum merekam", { "Kalibrasi dulu, 15 detik", "Langsung rekam" }, function(i)
+        d.hide()
+        if i == 1 then
+          local salinan = salin(s)
+          salinan.olah = "1"
+          salinan.neuralRekam = "mati"
+          salinan.air = "mati"
+          if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
+          bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 5 detik. Begitu HP bergetar, bicara biasa selama 10 detik.")
+          nanti(8000, function() mulaiRekam(salinan, "kal") end)
+        else
+          mulaiRekam(s, false)
+        end
+      end)
+    else
+      d.hide()
+      mulaiRekam(s, false)
+    end
   end
 
   ids.bMode.onClick = function()
