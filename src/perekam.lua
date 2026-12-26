@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.22"
+local VERSI = "3.23"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -3517,6 +3517,7 @@ bukaPengaturan = function()
   local s, ada = muatSetelan()
   local lanjutan = (s.modeSetelan ~= "sederhana")
   local terbuka = nil -- indeks menu yang sedang terbuka (nil = tidak ada)
+  local GONE, VISIBLE = 8, 0
 
   -- Pecah TAMPILAN jadi bagian-bagian, satu per "judul"
   local SECS = {}
@@ -3532,17 +3533,55 @@ bukaPengaturan = function()
     end
   end
 
-  local d, ids
-  local daftarCentang = {} -- centang yang sedang tampil (hanya menu yang terbuka)
-  local fokusKe = nil -- id tombol yang fokus pembaca layar dipindah ke sana setelah halaman tersusun ulang
-  local render -- dideklarasikan dulu
+  local ids = {}
+  local daftarCentang = {}
 
-  -- id kontrol pertama sebuah entri menu (untuk memindahkan fokus ke item pertama)
   local function idEntri(t)
     if t[1] == "pilih" then return "p_" .. t[2]
     elseif t[1] == "centang" then return "c_" .. t[2]
     else return t[2] end
   end
+
+  -- Bangun seluruh halaman SATU KALI. Menu disembunyikan/ditampilkan di tempat,
+  -- tanpa pernah membuat jendela baru, supaya fokus pembaca layar tidak melompat.
+  local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
+  local pengantar = "Ketuk Mulai rekam untuk merekam. Ketuk nama menu untuk membuka pengaturannya di halaman ini juga; kalau buka menu lain, yang tadi menutup sendiri. Tombol Simpan ada di bawah."
+  if not ada then pengantar = "Selamat datang. " .. pengantar end
+  table.insert(isi, { TextView, text = pengantar, layout_width = "fill", padding = "4dp" })
+  table.insert(isi, { Button, id = "bRekam", text = "Mulai rekam sekarang", layout_width = "fill", allCaps = false })
+  local belumAwal = {}
+  pcall(function() belumAwal = cariBelumRapi() end)
+  if #belumAwal > 0 then
+    table.insert(isi, { TextView, text = "Ada " .. #belumAwal .. " rekaman belum dirapikan. Buka menu Hasil dan Berbagi untuk merapikan.", layout_width = "fill", padding = "4dp" })
+  end
+  table.insert(isi, { Button, id = "bMode", layout_width = "fill", allCaps = false })
+
+  for i, sec in ipairs(SECS) do
+    table.insert(isi, { Button, id = "sec_" .. i, layout_width = "fill", allCaps = false })
+    local kont = { LinearLayout, id = "isi_" .. i, orientation = "vertical", layout_width = "fill" }
+    for _, t in ipairs(sec.entri) do
+      if t[1] == "pilih" then
+        table.insert(kont, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
+      elseif t[1] == "centang" then
+        table.insert(kont, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
+        table.insert(daftarCentang, t[2])
+      elseif t[1] == "tombol" then
+        table.insert(kont, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
+      end
+    end
+    table.insert(isi, kont)
+  end
+
+  table.insert(isi, { TextView, text = "Tindakan", layout_width = "fill", padding = "8dp", textSize = "18sp" })
+  table.insert(isi, { Button, id = "bTes", text = "Tes bandingkan 7 detik, sebelum dan sesudah diolah", layout_width = "fill", allCaps = false })
+  table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
+  table.insert(isi, { Button, id = "bAwal", text = "Kembalikan ke pengaturan awal", layout_width = "fill", allCaps = false })
+  table.insert(isi, { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false })
+  table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
+
+  local d = LuaDialog(CTX)
+  d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
+  d.setTitle("Pengaturan Perekam Suara")
 
   local function segarkan()
     for _, p in ipairs(PILIHAN) do
@@ -3563,383 +3602,334 @@ bukaPengaturan = function()
     end
   end
 
-  -- Memasang handler untuk kontrol dan tindakan yang sedang tampil (dijaga if ids[...]).
-  local function pasangHandler()
-    for _, p in ipairs(PILIHAN) do
-      local b = ids["p_" .. p.kunci]
-      if b then
-        b.onClick = function()
-          ambilCentang()
-          if p.dinamis then
-            local ok, nilai, label
-            if p.kunci == "ttsMesin" then
-              ok, nilai, label = pcall(daftarMesin)
-            else
-              ok, nilai, label = pcall(daftarSuara, s.ttsMesin)
-            end
-            if not ok or not nilai then
-              pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
-              if not ok then catatLog("Daftar " .. p.judul .. " gagal: " .. tostring(nilai)) end
-              return
-            end
-            pilih(p.judul, label, function(i)
-              s[p.kunci] = nilai[i]
-              s[p.kunci .. "Nama"] = label[i]
-              if p.kunci == "ttsMesin" then
-                s.ttsSuara, s.ttsSuaraNama = "otomatis", "Otomatis, bahasa Indonesia"
-                if nilai[i] ~= "jieshuo" then pcall(ambilTTS, nilai[i]) end
-              end
-              segarkan()
-              pcall(function() service.asyncSpeak(p.judul .. ", " .. label[i]) end)
-            end)
-            return
-          end
-          pilih(p.judul, p.label, function(i)
-            s[p.kunci] = p.nilai[i]
-            local ucap = p.judul .. ", " .. p.label[i]
-            if p.kunci == "gaya" and GAYA[p.nilai[i]] then
-              for k, v in pairs(GAYA[p.nilai[i]]) do s[k] = v end
-              s.olah = "1"
-              ucap = ucap .. ". Pengaturan pengolah suara disesuaikan."
-            elseif KUNCI_GAYA[p.kunci] and s.gaya ~= "sendiri" then
-              s.gaya = "sendiri"
-              ucap = ucap .. ". Gaya suara menjadi Atur sendiri."
-            elseif p.kunci == "ttsJalur" and (p.nilai[i] == "dering" or p.nilai[i] == "notifikasi") then
-              local okR, mode = pcall(function() return bulat(service.getSystemService(Context.AUDIO_SERVICE).getRingerMode()) end)
-              if okR and mode ~= 2 then
-                ucap = ucap .. ". Perhatian, HP sedang senyap atau getar, jadi suara di jalur ini tidak akan terdengar."
-              else
-                ucap = ucap .. ". Jalur ini ikut diam kalau HP disenyapkan."
-              end
-            end
-            segarkan()
-            bicara(ucap)
-          end)
-        end
-      end
-    end
-
-    if ids.c_ratakan then
-      ids.c_ratakan.onClick = function()
-        ambilCentang()
-        if s.gaya ~= "sendiri" then
-          s.gaya = "sendiri"
-          segarkan()
-          bicara("Gaya suara menjadi Atur sendiri.")
-        end
-      end
-    end
-
-    if ids.bPerbarui then
-      ids.bPerbarui.onClick = function()
-        bicara("Memeriksa pengolah suara.")
-        nanti(800, function()
-          local ok, siap, baru, nomor = pcall(perbaruiPustaka, true)
-          if not ok then
-            gagal("Pemeriksaan gagal", siap)
-          elseif baru then
-            bicara("Pengolah suara diperbarui ke nomor " .. tostring(nomor) .. ".")
-          elseif siap then
-            bicara("Pengolah suara sudah yang terbaru, nomor " .. tostring(nomor) .. ".")
-          else
-            bicara("Pengolah suara belum bisa diunduh. Periksa internet.")
-          end
-        end)
-      end
-    end
-
-    if ids.bPanduan then ids.bPanduan.onClick = function() bukaPanduan() end end
-
-    if ids.bCobaMik then
-      ids.bCobaMik.onClick = function()
-        ambilCentang()
-        pcall(simpanSetelan, s)
-        d.hide()
-        cobaMikrofon(s)
-      end
-    end
-
-    if ids.bRapikan then
-      ids.bRapikan.onClick = function()
-        if REK.aktif then
-          bicara("Merapikan hanya bisa saat tidak merekam.")
-          return
-        end
-        ambilCentang()
-        pcall(simpanSetelan, s)
-        local belum = cariBelumRapi()
-        if #belum == 0 then
-          bicara("Tidak ada rekaman yang belum dirapikan.")
-          return
-        end
-        d.hide()
-        pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
-          "Rapikan semua sekarang",
-          "Batal",
-        }, function(i)
-          if i == 1 then rapikanSemua(belum, s) end
-        end)
-      end
-    end
-
-    if ids.bTesSuara then
-      ids.bTesSuara.onClick = function()
-        ambilCentang()
-        local contoh = "Ini contoh suara pemberitahuan Perekam Suara Jieshuo."
-        local ok, hasil = pcall(bicaraDengan, s, contoh)
-        if not (ok and hasil) then
-          if s.ttsMesin == "jieshuo" then
-            pcall(function() service.asyncSpeak(contoh) end)
-          else
-            if not ok then catatLog("Tes suara gagal: " .. tostring(hasil)) end
-            pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
-          end
-        end
-      end
-    end
-
-    if ids.bKalibrasi then
-      ids.bKalibrasi.onClick = function()
-        if REK.aktif then
-          bicara("Kalibrasi hanya bisa saat tidak merekam.")
-          return
-        end
-        ambilCentang()
-        pcall(simpanSetelan, s)
-        d.hide()
-        local salinan = salin(s)
-        salinan.olah = "1"
-        if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
-        bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
-        nanti(8000, function() mulaiRekam(salinan, "kal") end)
-      end
-    end
-
-    if ids.bTempat then
-      ids.bTempat.onClick = function()
-        d.hide()
-        local ok, err = pcall(bukaTempat)
-        if not ok then gagal("Daftar tempat gagal dibuka", err) end
-      end
-    end
-
-    if ids.bFormatHP then
-      ids.bFormatHP.onClick = function()
-        bicara("Memeriksa format yang didukung.")
-        nanti(300, function()
-          local L = cekFormatHP()
-          for _, x in ipairs(L) do catatLog("Format HP: " .. x) end
-          tampilTeks("Format yang didukung HP ini", table.concat(L, "\n"))
-        end)
-      end
-    end
-
-    if ids.bPeriksaHP then
-      ids.bPeriksaHP.onClick = function()
-        if REK.aktif then
-          bicara("Pemeriksaan HP hanya bisa saat tidak merekam.")
-          return
-        end
-        bicara("Memeriksa kemampuan HP. Mohon tunggu sekitar 5 detik.")
-        nanti(1500, function()
-          local L = cekKemampuan()
-          for _, x in ipairs(L) do catatLog("Periksa HP: " .. x) end
-          tampilTeks("Kemampuan HP", table.concat(L, "\n"))
-        end)
-      end
-    end
-
-    if ids.bLaporan then
-      ids.bLaporan.onClick = function()
-        if REK.aktif then
-          bicara("Laporan hanya bisa dibuat saat tidak merekam.")
-          return
-        end
-        ambilCentang()
-        pcall(simpanSetelan, s)
-        d.hide()
-        bicara("Menyiapkan laporan. Mohon tunggu sekitar 5 detik.")
-        nanti(1500, function()
-          local teks, model = buatLaporan()
-          local ok = pcall(kirimEmail, "Laporan Perekam Suara Jieshuo " .. VERSI .. ", " .. model, teks)
-          if ok then
-            bicara("Laporan siap di aplikasi email. Periksa, lalu tekan kirim.")
-          else
-            bicara("Aplikasi email tidak ditemukan. Laporan disimpan di folder jieshuo, PerekamBangJoni, file laporan.")
-          end
-        end)
-      end
-    end
-
-    if ids.bPerbaruiPlugin then
-      ids.bPerbaruiPlugin.onClick = function()
-        d.hide()
-        bicara("Memeriksa pembaruan plugin dan pengolah suara.")
-        nanti(800, function()
-          pcall(perbaruiPustaka, true)
-          cekPembaruanPlugin(true)
-          pcall(unduhPanduan)
-        end)
-      end
-    end
-
-    if ids.bTes then
-      ids.bTes.onClick = function()
-        if REK.aktif then
-          bicara("Tes tidak bisa dilakukan saat sedang merekam.")
-          return
-        end
-        ambilCentang()
-        pcall(simpanSetelan, s)
-        d.hide()
-        bicara("Pengaturan disimpan. Tes segera dimulai. Diam 2 detik dulu, lalu bicaralah.")
-        local salinan = salin(s)
-        nanti(4500, function() mulaiRekam(salinan, true) end)
-      end
-    end
-
-    if ids.bTentang then ids.bTentang.onClick = function() tentang() end end
-
-    if ids.bSimpan then
-      ids.bSimpan.onClick = function()
-        ambilCentang()
-        local ok, err = pcall(simpanSetelan, s)
-        d.hide()
-        if not ok then gagal("Pengaturan gagal disimpan", err) return end
-        if REK.aktif then
-          bicara("Pengaturan disimpan. Berlaku untuk rekaman berikutnya.")
-        else
-          bicara("Pengaturan disimpan. Jalankan plugin lagi untuk mulai merekam.")
-        end
-      end
-    end
-
-    if ids.bAwal then
-      ids.bAwal.onClick = function()
-        for k, v in pairs(AWAL) do s[k] = v end
-        segarkan()
-        bicara("Dikembalikan ke pengaturan awal. Ketuk Simpan dan tutup untuk menyimpan.")
-      end
-    end
-
-    if ids.bTutup then
-      ids.bTutup.onClick = function()
-        d.hide()
-        bicara("Ditutup tanpa menyimpan.")
-      end
-    end
-  end
-
-  render = function()
-    ids = {}
-    daftarCentang = {}
-    local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
-    local pengantar = "Ketuk Mulai rekam untuk merekam. Ketuk nama menu untuk membuka pengaturannya; kalau buka menu lain, yang tadi menutup sendiri. Tombol Simpan ada di bawah."
-    if not ada then pengantar = "Selamat datang. " .. pengantar end
-    table.insert(isi, { TextView, text = pengantar, layout_width = "fill", padding = "4dp" })
-    table.insert(isi, { Button, id = "bRekam", text = "Mulai rekam sekarang", layout_width = "fill", allCaps = false })
-    local belum = {}
-    pcall(function() belum = cariBelumRapi() end)
-    if #belum > 0 then
-      table.insert(isi, { TextView, text = "Ada " .. #belum .. " rekaman belum dirapikan. Buka menu Hasil dan Berbagi untuk merapikan.", layout_width = "fill", padding = "4dp" })
-    end
-    table.insert(isi, { Button, id = "bMode", layout_width = "fill", allCaps = false })
-
+  -- Perbarui apa yang tampak: header sesuai mode, isi menu hanya yang terbuka.
+  local function aturTampak()
     for i, sec in ipairs(SECS) do
-      if lanjutan or sec.sederhana then
-        table.insert(isi, { Button, id = "sec_" .. i, layout_width = "fill", allCaps = false })
-        if terbuka == i then
-          for _, t in ipairs(sec.entri) do
-            if t[1] == "pilih" then
-              table.insert(isi, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
-            elseif t[1] == "centang" then
-              table.insert(isi, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
-              table.insert(daftarCentang, t[2])
-            elseif t[1] == "tombol" then
-              table.insert(isi, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
-            end
-          end
-        end
+      local tampilMenu = lanjutan or sec.sederhana
+      pcall(function() ids["sec_" .. i].setVisibility(tampilMenu and VISIBLE or GONE) end)
+      local buka = (terbuka == i) and tampilMenu
+      pcall(function() ids["isi_" .. i].setVisibility(buka and VISIBLE or GONE) end)
+      if terbuka == i then
+        ids["sec_" .. i].setText("Menu " .. sec.judul .. ", terbuka. Ketuk untuk menutup")
+      else
+        ids["sec_" .. i].setText("Menu " .. sec.judul .. ". Ketuk untuk membuka")
       end
     end
-
-    table.insert(isi, { TextView, text = "Tindakan", layout_width = "fill", padding = "8dp", textSize = "18sp" })
-    table.insert(isi, { Button, id = "bTes", text = "Tes bandingkan 7 detik, sebelum dan sesudah diolah", layout_width = "fill", allCaps = false })
-    table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
-    table.insert(isi, { Button, id = "bAwal", text = "Kembalikan ke pengaturan awal", layout_width = "fill", allCaps = false })
-    table.insert(isi, { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false })
-    table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
-
-    local nd = LuaDialog(CTX)
-    nd.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
-    nd.setTitle("Pengaturan Perekam Suara")
-    d = nd
-
     if lanjutan then
       ids.bMode.setText("Mode: Lanjutan, semua menu. Ketuk untuk Sederhana")
     else
       ids.bMode.setText("Mode: Sederhana, menu penting saja. Ketuk untuk Lanjutan")
     end
-    for i, sec in ipairs(SECS) do
-      if ids["sec_" .. i] then
-        if terbuka == i then
-          ids["sec_" .. i].setText("Menu " .. sec.judul .. ", terbuka. Ketuk untuk menutup")
-        else
-          ids["sec_" .. i].setText("Menu " .. sec.judul .. ". Ketuk untuk membuka")
+  end
+
+  -- Pindahkan fokus pembaca layar ke sebuah id: dorongan ganda, diulang sekali.
+  -- Kalau tidak nyangkut pun, kursor tetap diam di tempat (tidak ada jendela baru).
+  local function pindahFokus(id)
+    local v = id and ids[id]
+    if not v then return end
+    local function dorong()
+      pcall(function() v.performAccessibilityAction(64, nil) end) -- ACTION_ACCESSIBILITY_FOCUS
+      pcall(function() v.sendAccessibilityEvent(8) end)           -- TYPE_VIEW_FOCUSED
+      pcall(function() v.requestFocus() end)
+    end
+    nanti(120, dorong)
+    nanti(350, dorong)
+  end
+
+  -- ---- Handler kontrol (semua kontrol sudah ada sejak awal) ----
+  for _, p in ipairs(PILIHAN) do
+    local b = ids["p_" .. p.kunci]
+    if b then
+      b.onClick = function()
+        ambilCentang()
+        if p.dinamis then
+          local ok, nilai, label
+          if p.kunci == "ttsMesin" then
+            ok, nilai, label = pcall(daftarMesin)
+          else
+            ok, nilai, label = pcall(daftarSuara, s.ttsMesin)
+          end
+          if not ok or not nilai then
+            pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
+            if not ok then catatLog("Daftar " .. p.judul .. " gagal: " .. tostring(nilai)) end
+            return
+          end
+          pilih(p.judul, label, function(i)
+            s[p.kunci] = nilai[i]
+            s[p.kunci .. "Nama"] = label[i]
+            if p.kunci == "ttsMesin" then
+              s.ttsSuara, s.ttsSuaraNama = "otomatis", "Otomatis, bahasa Indonesia"
+              if nilai[i] ~= "jieshuo" then pcall(ambilTTS, nilai[i]) end
+            end
+            segarkan()
+            pcall(function() service.asyncSpeak(p.judul .. ", " .. label[i]) end)
+          end)
+          return
         end
+        pilih(p.judul, p.label, function(i)
+          s[p.kunci] = p.nilai[i]
+          local ucap = p.judul .. ", " .. p.label[i]
+          if p.kunci == "gaya" and GAYA[p.nilai[i]] then
+            for k, v in pairs(GAYA[p.nilai[i]]) do s[k] = v end
+            s.olah = "1"
+            ucap = ucap .. ". Pengaturan pengolah suara disesuaikan."
+          elseif KUNCI_GAYA[p.kunci] and s.gaya ~= "sendiri" then
+            s.gaya = "sendiri"
+            ucap = ucap .. ". Gaya suara menjadi Atur sendiri."
+          elseif p.kunci == "ttsJalur" and (p.nilai[i] == "dering" or p.nilai[i] == "notifikasi") then
+            local okR, mode = pcall(function() return bulat(service.getSystemService(Context.AUDIO_SERVICE).getRingerMode()) end)
+            if okR and mode ~= 2 then
+              ucap = ucap .. ". Perhatian, HP sedang senyap atau getar, jadi suara di jalur ini tidak akan terdengar."
+            else
+              ucap = ucap .. ". Jalur ini ikut diam kalau HP disenyapkan."
+            end
+          end
+          segarkan()
+          bicara(ucap)
+        end)
       end
     end
+  end
 
-    segarkan()
-    pasangHandler()
+  if ids.c_ratakan then
+    ids.c_ratakan.onClick = function()
+      ambilCentang()
+      if s.gaya ~= "sendiri" then
+        s.gaya = "sendiri"
+        segarkan()
+        bicara("Gaya suara menjadi Atur sendiri.")
+      end
+    end
+  end
 
-    ids.bRekam.onClick = function()
+  if ids.bPerbarui then
+    ids.bPerbarui.onClick = function()
+      bicara("Memeriksa pengolah suara.")
+      nanti(800, function()
+        local ok, siap, baru, nomor = pcall(perbaruiPustaka, true)
+        if not ok then
+          gagal("Pemeriksaan gagal", siap)
+        elseif baru then
+          bicara("Pengolah suara diperbarui ke nomor " .. tostring(nomor) .. ".")
+        elseif siap then
+          bicara("Pengolah suara sudah yang terbaru, nomor " .. tostring(nomor) .. ".")
+        else
+          bicara("Pengolah suara belum bisa diunduh. Periksa internet.")
+        end
+      end)
+    end
+  end
+
+  if ids.bPanduan then ids.bPanduan.onClick = function() bukaPanduan() end end
+
+  if ids.bCobaMik then
+    ids.bCobaMik.onClick = function()
       ambilCentang()
       pcall(simpanSetelan, s)
       d.hide()
-      mulaiRekam(s, false)
+      cobaMikrofon(s)
     end
-    ids.bMode.onClick = function()
+  end
+
+  if ids.bRapikan then
+    ids.bRapikan.onClick = function()
+      if REK.aktif then
+        bicara("Merapikan hanya bisa saat tidak merekam.")
+        return
+      end
       ambilCentang()
-      lanjutan = not lanjutan
-      s.modeSetelan = lanjutan and "lanjutan" or "sederhana"
-      if terbuka and not (lanjutan or SECS[terbuka].sederhana) then terbuka = nil end
-      fokusKe = "bMode"
+      pcall(simpanSetelan, s)
+      local belum = cariBelumRapi()
+      if #belum == 0 then
+        bicara("Tidak ada rekaman yang belum dirapikan.")
+        return
+      end
       d.hide()
-      render()
+      pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
+        "Rapikan semua sekarang",
+        "Batal",
+      }, function(i)
+        if i == 1 then rapikanSemua(belum, s) end
+      end)
     end
-    for i in ipairs(SECS) do
-      if ids["sec_" .. i] then
-        ids["sec_" .. i].onClick = function()
-          ambilCentang()
-          if terbuka == i then
-            terbuka = nil
-            fokusKe = "sec_" .. i -- menu ditutup, kursor balik ke nama menu itu
-          else
-            terbuka = i
-            local e1 = SECS[i].entri[1]
-            fokusKe = (e1 and idEntri(e1)) or ("sec_" .. i) -- menu dibuka, kursor ke item pertama
-          end
-          d.hide()
-          render()
+  end
+
+  if ids.bTesSuara then
+    ids.bTesSuara.onClick = function()
+      ambilCentang()
+      local contoh = "Ini contoh suara pemberitahuan Perekam Suara Jieshuo."
+      local ok, hasil = pcall(bicaraDengan, s, contoh)
+      if not (ok and hasil) then
+        if s.ttsMesin == "jieshuo" then
+          pcall(function() service.asyncSpeak(contoh) end)
+        else
+          if not ok then catatLog("Tes suara gagal: " .. tostring(hasil)) end
+          pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
         end
       end
     end
-
-    -- Pindahkan fokus pembaca layar ke tempat yang baru dibuka, supaya kursor tidak lari ke atas
-    if fokusKe and ids[fokusKe] then
-      local alih = ids[fokusKe]
-      nanti(150, function()
-        pcall(function() alih.performAccessibilityAction(64, nil) end) -- 64 = ACTION_ACCESSIBILITY_FOCUS
-        pcall(function() alih.sendAccessibilityEvent(8) end) -- 8 = TYPE_VIEW_FOCUSED, cadangan
-      end)
-    end
-    fokusKe = nil
-
-    nd.show()
   end
 
-  render()
+  if ids.bKalibrasi then
+    ids.bKalibrasi.onClick = function()
+      if REK.aktif then
+        bicara("Kalibrasi hanya bisa saat tidak merekam.")
+        return
+      end
+      ambilCentang()
+      pcall(simpanSetelan, s)
+      d.hide()
+      local salinan = salin(s)
+      salinan.olah = "1"
+      if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
+      bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
+      nanti(8000, function() mulaiRekam(salinan, "kal") end)
+    end
+  end
+
+  if ids.bTempat then
+    ids.bTempat.onClick = function()
+      d.hide()
+      local ok, err = pcall(bukaTempat)
+      if not ok then gagal("Daftar tempat gagal dibuka", err) end
+    end
+  end
+
+  if ids.bFormatHP then
+    ids.bFormatHP.onClick = function()
+      bicara("Memeriksa format yang didukung.")
+      nanti(300, function()
+        local L = cekFormatHP()
+        for _, x in ipairs(L) do catatLog("Format HP: " .. x) end
+        tampilTeks("Format yang didukung HP ini", table.concat(L, "\n"))
+      end)
+    end
+  end
+
+  if ids.bPeriksaHP then
+    ids.bPeriksaHP.onClick = function()
+      if REK.aktif then
+        bicara("Pemeriksaan HP hanya bisa saat tidak merekam.")
+        return
+      end
+      bicara("Memeriksa kemampuan HP. Mohon tunggu sekitar 5 detik.")
+      nanti(1500, function()
+        local L = cekKemampuan()
+        for _, x in ipairs(L) do catatLog("Periksa HP: " .. x) end
+        tampilTeks("Kemampuan HP", table.concat(L, "\n"))
+      end)
+    end
+  end
+
+  if ids.bLaporan then
+    ids.bLaporan.onClick = function()
+      if REK.aktif then
+        bicara("Laporan hanya bisa dibuat saat tidak merekam.")
+        return
+      end
+      ambilCentang()
+      pcall(simpanSetelan, s)
+      d.hide()
+      bicara("Menyiapkan laporan. Mohon tunggu sekitar 5 detik.")
+      nanti(1500, function()
+        local teks, model = buatLaporan()
+        local ok = pcall(kirimEmail, "Laporan Perekam Suara Jieshuo " .. VERSI .. ", " .. model, teks)
+        if ok then
+          bicara("Laporan siap di aplikasi email. Periksa, lalu tekan kirim.")
+        else
+          bicara("Aplikasi email tidak ditemukan. Laporan disimpan di folder jieshuo, PerekamBangJoni, file laporan.")
+        end
+      end)
+    end
+  end
+
+  if ids.bPerbaruiPlugin then
+    ids.bPerbaruiPlugin.onClick = function()
+      d.hide()
+      bicara("Memeriksa pembaruan plugin dan pengolah suara.")
+      nanti(800, function()
+        pcall(perbaruiPustaka, true)
+        cekPembaruanPlugin(true)
+        pcall(unduhPanduan)
+      end)
+    end
+  end
+
+  ids.bTes.onClick = function()
+    if REK.aktif then
+      bicara("Tes tidak bisa dilakukan saat sedang merekam.")
+      return
+    end
+    ambilCentang()
+    pcall(simpanSetelan, s)
+    d.hide()
+    bicara("Pengaturan disimpan. Tes segera dimulai. Diam 2 detik dulu, lalu bicaralah.")
+    local salinan = salin(s)
+    nanti(4500, function() mulaiRekam(salinan, true) end)
+  end
+
+  ids.bTentang.onClick = function() tentang() end
+
+  ids.bSimpan.onClick = function()
+    ambilCentang()
+    local ok, err = pcall(simpanSetelan, s)
+    d.hide()
+    if not ok then gagal("Pengaturan gagal disimpan", err) return end
+    if REK.aktif then
+      bicara("Pengaturan disimpan. Berlaku untuk rekaman berikutnya.")
+    else
+      bicara("Pengaturan disimpan. Jalankan plugin lagi untuk mulai merekam.")
+    end
+  end
+
+  ids.bAwal.onClick = function()
+    for k, v in pairs(AWAL) do s[k] = v end
+    segarkan()
+    bicara("Dikembalikan ke pengaturan awal. Ketuk Simpan dan tutup untuk menyimpan.")
+  end
+
+  ids.bTutup.onClick = function()
+    d.hide()
+    bicara("Ditutup tanpa menyimpan.")
+  end
+
+  ids.bRekam.onClick = function()
+    ambilCentang()
+    pcall(simpanSetelan, s)
+    d.hide()
+    mulaiRekam(s, false)
+  end
+
+  ids.bMode.onClick = function()
+    ambilCentang()
+    lanjutan = not lanjutan
+    s.modeSetelan = lanjutan and "lanjutan" or "sederhana"
+    if terbuka and not (lanjutan or SECS[terbuka].sederhana) then terbuka = nil end
+    aturTampak()
+    pindahFokus("bMode")
+  end
+
+  for i in ipairs(SECS) do
+    if ids["sec_" .. i] then
+      ids["sec_" .. i].onClick = function()
+        ambilCentang()
+        if terbuka == i then
+          terbuka = nil
+          aturTampak()
+          pindahFokus("sec_" .. i) -- menu ditutup, kursor diam di nama menu itu
+        else
+          terbuka = i
+          aturTampak()
+          local e1 = SECS[i].entri[1]
+          pindahFokus((e1 and idEntri(e1)) or ("sec_" .. i)) -- menu dibuka, kursor ke item pertama
+        end
+      end
+    end
+  end
+
+  segarkan()
+  aturTampak()
+  d.show()
 end
 
 local function lanjutkan(R, ucapan)

@@ -44,6 +44,13 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   kursor Jieshuo dipindah ke item pertama di dalam menu itu; saat menu
   ditutup, kursor balik ke nama menu itu (pakai ACTION_ACCESSIBILITY_FOCUS,
   jeda 150 ms setelah halaman tersusun). Hanya plugin, pengolah tetap dex 15.
+- 3.23: Beranda akordeon dibangun sekali di SATU jendela; buka/tutup menu cuma
+  menyembunyikan/menampilkan isinya di tempat (setVisibility), tidak pernah
+  membuat jendela baru. Ini akar perbaikan fokus: kursor Jieshuo tidak punya
+  alasan melompat ke atas. Pindah fokus ke item pertama pakai dorongan ganda
+  (ACTION_ACCESSIBILITY_FOCUS + TYPE_VIEW_FOCUSED + requestFocus), diulang pada
+  120 dan 350 ms. Jaring pengaman: kalaupun dorongan gagal, kursor tetap diam
+  di nama menu yang diketuk, tidak melompat. Hanya plugin, pengolah tetap dex 15.
 
 ## Riwayat nomor pengolah (dex)
 
