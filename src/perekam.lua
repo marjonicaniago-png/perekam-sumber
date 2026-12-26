@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.26"
+local VERSI = "3.27"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 16
+local NOMOR_PENGOLAH_MIN = 17
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -224,7 +224,7 @@ local AWAL = {
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
-  jarakMasuk = "longgar", suaraOrang = "0",
+  jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati",
   latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
@@ -238,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "latensiRendah", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "neuralRekam", "latensiRendah", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -300,6 +300,9 @@ local PILIHAN = {
       "Dekat, hanya yang cukup dekat masuk", "Sangat dekat, hanya suara dekat dan keras, selebihnya ditutup" } },
   { kunci = "suaraOrang", judul = "Utamakan suara manusia", nilai = { "0", "1" },
     label = { "Mati", "Hidup, redam suara selain suara manusia seperti kipas dan deru" } },
+  { kunci = "neuralRekam", judul = "Penyaring neural saat merekam (percobaan)", nilai = { "mati", "ringan", "sedang", "penuh" },
+    label = { "Mati", "Ringan", "Sedang, buang air mengalir langsung saat merekam",
+      "Penuh, paling bersih. Percobaan: menambah sedikit jeda dan panas, hanya 48 kHz" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -347,6 +350,7 @@ local TAMPILAN = {
   { "centang", "ns", "Penghilang bising bawaan HP" },
   { "centang", "aec", "Peredam gema bawaan HP" },
   { "pilih", "kunci" }, { "pilih", "kunciKuat" },
+  { "pilih", "neuralRekam" },
   { "tombol", "bKalibrasi", "Kalibrasi pengunci suara dekat, 10 detik" },
   { "tombol", "bTempat", "Tempat kalibrasi tersimpan" },
 
@@ -751,6 +755,7 @@ local function buatPengolah(s, ch, pakaiMonitor)
   if s.kunci == "kalibrasi" then atur("kunciDb", s.kunciDb) end
   atur("jarak", ({ longgar = 0, sedang = 1, dekat = 2, sangatdekat = 3 })[s.jarakMasuk] or 0)
   atur("suaraorang", s.suaraOrang == "1" and 1 or 0)
+  atur("neuralrekam", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.neuralRekam] or 0)
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
   p.siapkan()
@@ -3349,6 +3354,12 @@ local function laporanStatusFitur(s)
   else
     t("Penyaring neural (saat merapikan): " .. tandai(s.neural and s.neural ~= "mati", true))
   end
+  if nomorDex < 17 then
+    nBelum = nBelum + 1
+    t("Penyaring neural (saat merekam, percobaan): pengolah masih nomor " .. nomorDex .. ", butuh nomor 17")
+  else
+    t("Penyaring neural (saat merekam, percobaan): " .. tandai(s.neuralRekam and s.neuralRekam ~= "mati", true))
+  end
 
   t("== PEMANTAUAN (dengar langsung) ==")
   t("Dengar langsung: " .. tandai(s.dengar ~= "mati", true))
@@ -3886,6 +3897,7 @@ bukaPengaturan = function()
       d.hide()
       local salinan = salin(s)
       salinan.olah = "1"
+      salinan.neuralRekam = "mati" -- kalibrasi harus mengukur suara mentah, bukan hasil neural
       if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
       bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
       nanti(8000, function() mulaiRekam(salinan, "kal") end)

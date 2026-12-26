@@ -52,6 +52,12 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   120 dan 350 ms. Jaring pengaman: kalaupun dorongan gagal, kursor tetap diam
   di nama menu yang diketuk, tidak melompat. Hanya plugin, pengolah tetap dex 15.
 
+- 3.27: Penyaring neural SAAT MEREKAM (percobaan), di pengolah 3.17 = dex 17.
+  Kelas NeuralRT per saluran jadi tahap paling depan di proses(), olah blok 480
+  sampel, jeda ~10 ms, campur kering/basah. Diuji: pada kekuatan penuh keluarannya
+  sama dengan Neural batch (yang cocok dengan C), SNR 237 dB. Default mati; hanya
+  48 kHz; kalibrasi otomatis mematikannya. Setelan "Penyaring neural saat merekam"
+  di menu Pengendalian Kebisingan. Butuh dex 17 (NOMOR_PENGOLAH_MIN naik ke 17).
 - 3.26: Tombol "Laporan status fitur" di menu Profil dan Sistem. Untuk tiap
   kemampuan (efek bawaan, pengolahan software, neural, pemantauan, format,
   Bluetooth) ditandai DIPAKAI / tersedia belum dipakai / tidak didukung, plus
