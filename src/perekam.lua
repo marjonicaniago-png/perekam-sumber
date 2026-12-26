@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.27"
+local VERSI = "3.28"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 17
+local NOMOR_PENGOLAH_MIN = 18
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -224,8 +224,8 @@ local AWAL = {
   treble = "0", desis = "ringan", imbang = "0", ratakan = "1", penguat = "0", fade = "1",
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
-  jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati",
-  latensiRendah = "0", modeSetelan = "lanjutan",
+  jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
+  skenario = "bebas", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   rapiJelas = "sedang", rapiRatakan = "1", neural = "mati",
@@ -238,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "neuralRekam", "latensiRendah", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "skenario", "latensiRendah", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -250,6 +250,14 @@ local GAYA = {
   nasyid = { bising = "mati", dengung = "ringan", jelas = "mati", bass = "2", treble = "0", desis = "mati", ratakan = "0", penguat = "0" },
 }
 local KUNCI_GAYA = { bising = true, dengung = true, jelas = true, bass = true, treble = true, desis = true, ratakan = true, penguat = true }
+
+-- Skenario rekam: paket cepat yang menyetel sumber mik, pengunci, jarak, gema, dan gaya sekaligus.
+local SKENARIO = {
+  kajian    = { gaya = "kajian",    mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "sedang", jarakMasuk = "sedang",  air = "mati", suaraOrang = "1" },
+  wawancara = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus",  jarakMasuk = "longgar", air = "mati", suaraOrang = "0" },
+  tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0" },
+  nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo" },
+}
 
 local TINGKAT = { mati = 0, ringan = 1, sedang = 2, kuat = 3 }
 local TINGKAT2 = { mati = 0, ringan = 1, kuat = 2 }
@@ -269,6 +277,12 @@ local PILIHAN = {
     label = { "Mono", "Stereo" } },
   { kunci = "batas", judul = "Berhenti otomatis", nilai = { "0", "30", "60", "120", "180" },
     label = { "Mati", "30 menit", "1 jam", "2 jam", "3 jam" } },
+  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "tutorial", "nasyid" },
+    label = { "Bebas, pakai setelan saya sendiri",
+      "Kajian di masjid, satu mik, jamaah agak jauh tetap ditutup",
+      "Wawancara atau tanya-jawab, suara dekat dan agak jauh sama-sama masuk",
+      "Tutorial dengan suara HP: TTS lewat speaker ikut terekam, gema HP tidak dilawan",
+      "Nasyid atau musik, stereo, tanpa pengunci" } },
   { kunci = "gaya", judul = "Gaya suara", nilai = { "kajian", "ruangan", "wawancara", "nasyid", "sendiri" },
     label = { "Kajian di masjid", "Ceramah di ruangan kecil", "Wawancara atau rekaman dekat",
       "Nasyid atau musik, sebaiknya stereo", "Atur sendiri" } },
@@ -303,6 +317,9 @@ local PILIHAN = {
   { kunci = "neuralRekam", judul = "Penyaring neural saat merekam (percobaan)", nilai = { "mati", "ringan", "sedang", "penuh" },
     label = { "Mati", "Ringan", "Sedang, buang air mengalir langsung saat merekam",
       "Penuh, paling bersih. Percobaan: menambah sedikit jeda dan panas, hanya 48 kHz" } },
+  { kunci = "air", judul = "Mode air atau kerumunan (percobaan)", nilai = { "mati", "ringan", "sedang", "penuh" },
+    label = { "Mati", "Ringan, kurangi bising air atau kerumunan yang terus-menerus",
+      "Sedang", "Penuh, paling kuat membuang air atau kerumunan. Suara bisa sedikit tipis, menambah sedikit jeda" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -338,6 +355,7 @@ for _, p in ipairs(PILIHAN) do PILIH[p.kunci] = p end
 -- Disusun dalam 8 bagian (tiap "judul" = satu menu bertingkat).
 local TAMPILAN = {
   { "judul", "Sumber Audio" },
+  { "pilih", "skenario" },
   { "pilih", "mik" }, { "pilih", "mikSumber" }, { "pilih", "saluran" }, { "pilih", "batas" },
   { "tombol", "bCobaMik", "Coba mikrofon, rekam 5 detik lalu putar ulang" },
 
@@ -351,6 +369,7 @@ local TAMPILAN = {
   { "centang", "aec", "Peredam gema bawaan HP" },
   { "pilih", "kunci" }, { "pilih", "kunciKuat" },
   { "pilih", "neuralRekam" },
+  { "pilih", "air" },
   { "tombol", "bKalibrasi", "Kalibrasi pengunci suara dekat, 10 detik" },
   { "tombol", "bTempat", "Tempat kalibrasi tersimpan" },
 
@@ -756,6 +775,7 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("jarak", ({ longgar = 0, sedang = 1, dekat = 2, sangatdekat = 3 })[s.jarakMasuk] or 0)
   atur("suaraorang", s.suaraOrang == "1" and 1 or 0)
   atur("neuralrekam", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.neuralRekam] or 0)
+  atur("air", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.air] or 0)
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
   p.siapkan()
@@ -3360,6 +3380,12 @@ local function laporanStatusFitur(s)
   else
     t("Penyaring neural (saat merekam, percobaan): " .. tandai(s.neuralRekam and s.neuralRekam ~= "mati", true))
   end
+  if nomorDex < 18 then
+    nBelum = nBelum + 1
+    t("Mode air atau kerumunan (percobaan): pengolah masih nomor " .. nomorDex .. ", butuh nomor 18")
+  else
+    t("Mode air atau kerumunan (percobaan): " .. tandai(s.air and s.air ~= "mati", true))
+  end
 
   t("== PEMANTAUAN (dengar langsung) ==")
   t("Dengar langsung: " .. tandai(s.dengar ~= "mati", true))
@@ -3785,13 +3811,23 @@ bukaPengaturan = function()
         pilih(p.judul, p.label, function(i)
           s[p.kunci] = p.nilai[i]
           local ucap = p.judul .. ", " .. p.label[i]
-          if p.kunci == "gaya" and GAYA[p.nilai[i]] then
+          if p.kunci == "skenario" and SKENARIO[p.nilai[i]] then
+            for k, v in pairs(SKENARIO[p.nilai[i]]) do s[k] = v end
+            if s.gaya and GAYA[s.gaya] then for k, v in pairs(GAYA[s.gaya]) do s[k] = v end end
+            s.olah = "1"
+            ucap = ucap .. ". Semua setelan disesuaikan untuk skenario ini."
+          elseif p.kunci == "gaya" and GAYA[p.nilai[i]] then
             for k, v in pairs(GAYA[p.nilai[i]]) do s[k] = v end
             s.olah = "1"
+            s.skenario = "bebas"
             ucap = ucap .. ". Pengaturan pengolah suara disesuaikan."
           elseif KUNCI_GAYA[p.kunci] and s.gaya ~= "sendiri" then
             s.gaya = "sendiri"
+            s.skenario = "bebas"
             ucap = ucap .. ". Gaya suara menjadi Atur sendiri."
+          elseif (p.kunci == "mikSumber" or p.kunci == "kunci" or p.kunci == "kunciKuat"
+              or p.kunci == "jarakMasuk" or p.kunci == "air" or p.kunci == "saluran") and s.skenario ~= "bebas" then
+            s.skenario = "bebas"
           elseif p.kunci == "ttsJalur" and (p.nilai[i] == "dering" or p.nilai[i] == "notifikasi") then
             local okR, mode = pcall(function() return bulat(service.getSystemService(Context.AUDIO_SERVICE).getRingerMode()) end)
             if okR and mode ~= 2 then
@@ -3812,6 +3848,7 @@ bukaPengaturan = function()
       ambilCentang()
       if s.gaya ~= "sendiri" then
         s.gaya = "sendiri"
+        s.skenario = "bebas"
         segarkan()
         bicara("Gaya suara menjadi Atur sendiri.")
       end
@@ -3898,6 +3935,7 @@ bukaPengaturan = function()
       local salinan = salin(s)
       salinan.olah = "1"
       salinan.neuralRekam = "mati" -- kalibrasi harus mengukur suara mentah, bukan hasil neural
+      salinan.air = "mati"         -- begitu pula mode air
       if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
       bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
       nanti(8000, function() mulaiRekam(salinan, "kal") end)
@@ -4091,9 +4129,8 @@ local function menuKontrol()
     "Berhenti dan simpan",
     "Tandai bagian penting, lalu lanjutkan",
     "Berapa lama sudah merekam, lalu lanjutkan",
-    "Tetap dijeda, misalnya saat azan",
     "Batalkan dan hapus rekaman",
-    "Pengaturan, berlaku untuk rekaman berikutnya",
+    "Tutup (tetap dijeda)",
   }
   pilih(judul, daftar, function(i)
     if REK.R ~= R then return end
@@ -4110,10 +4147,6 @@ local function menuKontrol()
       if #R.tanda > 0 then t = t .. ", " .. #R.tanda .. " tanda" end
       lanjutkan(R, t .. ". Dilanjutkan.")
     elseif i == 5 then
-      R.jedaIngat = System.currentTimeMillis() + 300000
-      catatLog("Rekaman tetap dijeda oleh pengguna")
-      bicara("Rekaman tetap dijeda. Jalankan plugin untuk melanjutkan.")
-    elseif i == 6 then
       pilih("Yakin hapus rekaman ini?", { "Tidak, kembali ke menu", "Ya, hapus rekaman" }, function(j)
         if REK.R ~= R then return end
         if j == 2 then
@@ -4123,9 +4156,10 @@ local function menuKontrol()
           menuKontrol()
         end
       end)
-    elseif i == 7 then
-      bicara("Rekaman tetap dijeda selama di pengaturan.")
-      bukaPengaturan()
+    elseif i == 6 then
+      R.jedaIngat = System.currentTimeMillis() + 300000
+      catatLog("Rekaman ditutup, tetap dijeda oleh pengguna")
+      bicara("Ditutup, rekaman tetap dijeda. Jalankan ekstensi lagi untuk melanjutkan.")
     end
   end)
 end

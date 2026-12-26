@@ -113,3 +113,8 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Jeda earphone Bluetooth ~200 ms, sifat Bluetooth; hanya kabel yang bisa pendek.
 - Audio internal perangkat tidak bisa direkam dari plugin (perlu izin rekam layar).
 - Pengujian di HP sungguhan (suara, gestur, WhatsApp) hanya bisa dilakukan pengguna.
+
+## 3.28 (pengolah dex 18)
+- Mode air/kerumunan: spectral subtraction (STFT 512/256 akar-Hann, gain Wiener decision-directed, estimasi lantai bising naik-lambat turun-cepat). Pelengkap neural untuk air/kerumunan yang neural lemah. Divalidasi: FFT vs DFT 1e-13, rekonstruksi 235 dB, bising turun ~3/5/8 dB (ringan/sedang/penuh), suara terjaga.
+- Skenario rekam (Kajian/Wawancara/Tutorial/Nasyid): paket cepat sumber mik + pengunci + jarak + gema + gaya. Tutorial = cara speaker-pickup (AEC mati, pengunci mati) karena audio TTS internal tidak bisa ditangkap dari plugin.
+- Menu jeda: buang "Pengaturan", tambah "Tutup (tetap dijeda)"; buka ulang ekstensi langsung tampil menu jeda dengan "Lanjutkan rekaman" di atas.
