@@ -118,3 +118,8 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Mode air/kerumunan: spectral subtraction (STFT 512/256 akar-Hann, gain Wiener decision-directed, estimasi lantai bising naik-lambat turun-cepat). Pelengkap neural untuk air/kerumunan yang neural lemah. Divalidasi: FFT vs DFT 1e-13, rekonstruksi 235 dB, bising turun ~3/5/8 dB (ringan/sedang/penuh), suara terjaga.
 - Skenario rekam (Kajian/Wawancara/Tutorial/Nasyid): paket cepat sumber mik + pengunci + jarak + gema + gaya. Tutorial = cara speaker-pickup (AEC mati, pengunci mati) karena audio TTS internal tidak bisa ditangkap dari plugin.
 - Menu jeda: buang "Pengaturan", tambah "Tutup (tetap dijeda)"; buka ulang ekstensi langsung tampil menu jeda dengan "Lanjutkan rekaman" di atas.
+
+## 3.29 (pengolah dex 19)
+- Mode air belajar-cepat: ~0,7 detik pertama adaptasi bising kencang lalu mengunci, jadi bersih sejak awal (tidak perlu dirapikan). Divalidasi: awal 0,5 dtk sudah turun kuat, suara tetap terjaga.
+- Keluaran MP3: format "mp3" merekam WAV lalu diubah ke MP3 memakai java-lame (LGPL, murni Java, tanpa NDK). Encoder streaming (potong per langkah lewat handler) supaya layar tak beku; gagal apa pun jatuh ke WAV. Divalidasi di JVM: mono/stereo benar (128 kbps = ukuran tepat), 60 dtk ~23x realtime.
+- NOMOR_PENGOLAH_MIN naik ke 19 (LAME ada di dex 19).

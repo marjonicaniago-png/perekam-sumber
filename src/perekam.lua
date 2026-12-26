@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.28"
+local VERSI = "3.29"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 18
+local NOMOR_PENGOLAH_MIN = 19
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -263,8 +263,9 @@ local TINGKAT = { mati = 0, ringan = 1, sedang = 2, kuat = 3 }
 local TINGKAT2 = { mati = 0, ringan = 1, kuat = 2 }
 
 local PILIHAN = {
-  { kunci = "format", judul = "Format", nilai = { "m4a", "opus", "wav" },
-    label = { "M4A, paling umum", "Opus, kecil dan jernih", "WAV, tanpa kompres, paling jernih" } },
+  { kunci = "format", judul = "Format", nilai = { "m4a", "opus", "wav", "mp3" },
+    label = { "M4A, paling umum", "Opus, kecil dan jernih", "WAV, tanpa kompres, paling jernih",
+      "MP3, paling universal. Diubah sesudah rekam (perlu pengolah nomor 19)" } },
   { kunci = "kualitas", judul = "Kualitas", nilai = { "hemat", "normal", "tinggi" },
     label = { "Hemat", "Normal", "Tinggi" } },
   { kunci = "mik", judul = "Mikrofon", nilai = { "otomatis", "bawah", "atas", "mentah" },
@@ -1698,6 +1699,12 @@ local function siapkan(R, s, modeTes)
 
   -- File keluaran
   local dasar = "Rekaman " .. waktuSekarang("dd-MM-yyyy 'jam' HH.mm")
+  -- MP3: rekam dulu sebagai WAV, lalu diubah ke MP3 saat selesai (Android tak punya encoder MP3)
+  if R.format == "mp3" and not modeTes then
+    R.mp3 = true
+    R.mp3kbps = ({ hemat = 96, normal = 128, tinggi = 192 })[R.s.kualitas] or 128
+    R.format = "wav"
+  end
   if R.format == "wav" then
     R.path = modeTes and FILE_TES or namaUnik(dasar, ".wav")
     hapus(R.path)
@@ -2338,9 +2345,69 @@ berhentiSimpan = function(alasan)
       catatLog("M4A gagal ditutup, disimpan sebagai AAC")
     end
   end
-  R.akhirPath = path
-  tulisTanda(R, path)
-  if R.s.nama == "1" then tanyaNama(R) else selesaiAkhir(R) end
+  local function lanjut(p2)
+    R.akhirPath = p2
+    tulisTanda(R, p2)
+    if R.s.nama == "1" then tanyaNama(R) else selesaiAkhir(R) end
+  end
+
+  -- Keluaran MP3: ubah WAV yang baru direkam menjadi MP3, sepotong-sepotong lewat handler
+  -- supaya layar tidak beku. Kalau gagal, file tetap disimpan sebagai WAV.
+  if R.mp3 and File(path).exists() and REK.handler then
+    local wavPath = path
+    local mp3path = tanpaEkstensi(wavPath) .. ".mp3"
+    local kbps = R.mp3kbps or 128
+    local p = R.olah
+    if not p then local ok, inst = pcall(buatPengolah, R.s, R.ch, false); if ok then p = inst end end
+    if not p then
+      catatLog("MP3: pengolah belum siap, disimpan sebagai WAV")
+      bicara("Pengolah belum siap, disimpan sebagai WAV.")
+      lanjut(wavPath)
+      return
+    end
+    local okM, err0 = pcall(function() return p.mp3Mulai(wavPath, mp3path, kbps) end)
+    if not okM then err0 = "galat panggil: " .. tostring(err0) end
+    if err0 ~= nil then
+      catatLog("MP3 gagal disiapkan: " .. tostring(err0) .. ", disimpan sebagai WAV")
+      bicara("Gagal menyiapkan MP3, disimpan sebagai WAV.")
+      lanjut(wavPath)
+      return
+    end
+    bicara("Mengubah ke MP3, mohon tunggu sebentar.")
+    local function putaranMp3()
+      local ok, kode = pcall(function() return p.mp3Langkah() end)
+      if not ok then
+        pcall(function() p.mp3Tutup() end)
+        hapus(mp3path)
+        catatLog("MP3 galat saat menyandi, disimpan sebagai WAV")
+        bicara("Gagal mengubah ke MP3, disimpan sebagai WAV.")
+        lanjut(wavPath)
+        return
+      end
+      if kode ~= 0 then
+        REK.handler.postDelayed(Runnable{ run = putaranMp3 }, 8)
+        return
+      end
+      local g = nil
+      pcall(function() g = p.mp3Galat() end)
+      pcall(function() p.mp3Tutup() end)
+      if g == nil and File(mp3path).exists() and File(mp3path).length() > 0 then
+        hapus(wavPath)
+        catatLog("Diubah ke MP3: " .. File(mp3path).getName() .. ", " .. File(mp3path).length() .. " byte")
+        bicara("Selesai diubah ke MP3.")
+        lanjut(mp3path)
+      else
+        hapus(mp3path)
+        catatLog("MP3 gagal (" .. tostring(g) .. "), disimpan sebagai WAV")
+        bicara("Gagal mengubah ke MP3, disimpan sebagai WAV.")
+        lanjut(wavPath)
+      end
+    end
+    REK.handler.postDelayed(Runnable{ run = putaranMp3 }, 8)
+    return
+  end
+
+  lanjut(path)
 end
 
 local function batalkan()
