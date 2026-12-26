@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.33"
+local VERSI = "3.34"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -257,6 +257,36 @@ local SKENARIO = {
   wawancara = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus",  jarakMasuk = "longgar", air = "mati", suaraOrang = "0" },
   tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0" },
   nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo" },
+}
+
+-- Ikon (emoji) per kunci/tombol. Ditaruh di TextView tersendiri di kiri, ditandai tak-penting untuk
+-- aksesibilitas, jadi pembaca layar TIDAK membacanya. Hanya penanda cepat untuk mata (low vision).
+local IKON = {
+  bRekam = "⏺️", bMode = "🔀",
+  skenario = "🎬", mik = "🎙️", mikSumber = "🎙️", saluran = "🎧", batas = "📦",
+  gaya = "🎵", bass = "🎵", treble = "🎵", jelas = "✨", imbang = "⚖️",
+  bising = "🔇", ns = "🔇", aec = "🌀", dengung = "🌊", desis = "🔉", suaraOrang = "🗣️",
+  kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧",
+  bKalibrasi = "📐", bTempat = "📍",
+  jarakMasuk = "📏", duamik = "🎙️",
+  penguat = "🔊", agc = "🔊", agc2 = "🔊", ratakan = "📶", fade = "🎚️",
+  format = "💾", kualitas = "⭐", dengar = "🎧", jedaDengar = "⏱️", latensiRendah = "⚡",
+  tawarKal = "📐", bFormatHP = "💾",
+  bagikan = "📤", nama = "🏷️", rapi = "🧹", rapiKualitas = "⭐", rapiPindai = "🔔",
+  rapiJelas = "✨", rapiRatakan = "📶", neural = "🧠",
+  suara = "🔔", bacakan = "🗣️", pengingat = "⏰", telepon = "📞", peringatan = "⚠️",
+  getarKuat = "📳", bStatusFitur = "📊", perbarui = "🔄", bTentang = "ℹ️",
+  bTes = "🆚", bSimpan = "✅", bAwal = "↩️", bTutup = "✖️",
+}
+local IKON_SEKSI = {
+  ["Sumber Audio"] = "🎙️", ["Karakter Suara"] = "🎵", ["Pengendalian Kebisingan"] = "🔇",
+  ["Jarak dan Arah"] = "📏", ["Dinamika Suara"] = "🔊", ["Perekaman"] = "⏺️",
+  ["Hasil dan Berbagi"] = "📤", ["Profil dan Sistem"] = "⚙️",
+}
+local WARNA_SEKSI = {
+  ["Sumber Audio"] = "#1E88E5", ["Karakter Suara"] = "#00897B", ["Pengendalian Kebisingan"] = "#F4511E",
+  ["Jarak dan Arah"] = "#8E24AA", ["Dinamika Suara"] = "#43A047", ["Perekaman"] = "#E53935",
+  ["Hasil dan Berbagi"] = "#6D4C41", ["Profil dan Sistem"] = "#546E7A",
 }
 
 local TINGKAT = { mati = 0, ringan = 1, sedang = 2, kuat = 3 }
@@ -3810,43 +3840,64 @@ bukaPengaturan = function()
   -- Bangun seluruh halaman SATU KALI. Menu disembunyikan/ditampilkan di tempat,
   -- tanpa pernah membuat jendela baru, supaya fokus pembaca layar tidak melompat.
   local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
+  local ikonTerap = {}
+  -- Bungkus kendali: [ikon di kiri][kendali di kanan]. Ikon di TextView tersendiri yang ditandai
+  -- tak-penting untuk aksesibilitas, jadi pembaca layar hanya membaca tulisan kendalinya.
+  local function brs(icId, ikon, warnaHex, spec)
+    ikonTerap[#ikonTerap + 1] = { id = icId, warna = warnaHex }
+    return { LinearLayout, orientation = "horizontal", layout_width = "fill", gravity = "center_vertical",
+      { TextView, id = icId, text = ikon or "•", textSize = "20sp", layout_width = "40dp", gravity = "center" },
+      spec }
+  end
   local pengantar = "Ketuk Mulai rekam untuk merekam. Ketuk nama menu untuk membuka pengaturannya di halaman ini juga; kalau buka menu lain, yang tadi menutup sendiri. Tombol Simpan ada di bawah."
   if not ada then pengantar = "Selamat datang. " .. pengantar end
   table.insert(isi, { TextView, text = pengantar, layout_width = "fill", padding = "4dp" })
-  table.insert(isi, { Button, id = "bRekam", text = "Mulai rekam sekarang", layout_width = "fill", allCaps = false })
+  table.insert(isi, brs("ic_bRekam", IKON.bRekam, "#E53935", { Button, id = "bRekam", text = "Mulai rekam sekarang", layout_width = "fill", allCaps = false }))
   local belumAwal = {}
   pcall(function() belumAwal = cariBelumRapi() end)
   if #belumAwal > 0 then
     table.insert(isi, { TextView, text = "Ada " .. #belumAwal .. " rekaman belum dirapikan. Buka menu Hasil dan Berbagi untuk merapikan.", layout_width = "fill", padding = "4dp" })
   end
-  table.insert(isi, { Button, id = "bMode", layout_width = "fill", allCaps = false })
+  table.insert(isi, brs("ic_bMode", IKON.bMode, "#546E7A", { Button, id = "bMode", layout_width = "fill", allCaps = false }))
 
   for i, sec in ipairs(SECS) do
-    table.insert(isi, { Button, id = "sec_" .. i, layout_width = "fill", allCaps = false })
+    local wsek = WARNA_SEKSI[sec.judul] or "#546E7A"
+    table.insert(isi, brs("ic_sec_" .. i, IKON_SEKSI[sec.judul] or "📂", wsek, { Button, id = "sec_" .. i, layout_width = "fill", allCaps = false }))
     local kont = { LinearLayout, id = "isi_" .. i, orientation = "vertical", layout_width = "fill" }
     for _, t in ipairs(sec.entri) do
       if t[1] == "pilih" then
-        table.insert(kont, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
+        table.insert(kont, brs("ic_p_" .. t[2], IKON[t[2]], wsek, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false }))
       elseif t[1] == "centang" then
-        table.insert(kont, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
+        table.insert(kont, brs("ic_c_" .. t[2], IKON[t[2]], wsek, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" }))
         table.insert(daftarCentang, t[2])
       elseif t[1] == "tombol" then
-        table.insert(kont, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
+        table.insert(kont, brs("ic_" .. t[2], IKON[t[2]], wsek, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false }))
       end
     end
     table.insert(isi, kont)
   end
 
   table.insert(isi, { TextView, text = "Tindakan", layout_width = "fill", padding = "8dp", textSize = "18sp" })
-  table.insert(isi, { Button, id = "bTes", text = "Tes bandingkan 7 detik, sebelum dan sesudah diolah", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bAwal", text = "Kembalikan ke pengaturan awal", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
+  table.insert(isi, brs("ic_bTes", IKON.bTes, "#1E88E5", { Button, id = "bTes", text = "Tes bandingkan 7 detik, sebelum dan sesudah diolah", layout_width = "fill", allCaps = false }))
+  table.insert(isi, brs("ic_bSimpan", IKON.bSimpan, "#43A047", { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false }))
+  table.insert(isi, brs("ic_bAwal", IKON.bAwal, "#F4511E", { Button, id = "bAwal", text = "Kembalikan ke pengaturan awal", layout_width = "fill", allCaps = false }))
+  table.insert(isi, brs("ic_bTentang", IKON.bTentang, "#546E7A", { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false }))
+  table.insert(isi, brs("ic_bTutup", IKON.bTutup, "#757575", { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false }))
 
   local d = LuaDialog(CTX)
   d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
   d.setTitle("Pengaturan Perekam Suara")
+  -- Warnai ikon dan sembunyikan dari pembaca layar
+  pcall(function()
+    local Color = luajava.bindClass("android.graphics.Color")
+    for _, e in ipairs(ikonTerap) do
+      local v = ids[e.id]
+      if v then
+        pcall(function() v.setImportantForAccessibility(2) end) -- IMPORTANT_FOR_ACCESSIBILITY_NO
+        pcall(function() v.setTextColor(Color.parseColor(e.warna)) end)
+      end
+    end
+  end)
 
   local function segarkan()
     for _, p in ipairs(PILIHAN) do
