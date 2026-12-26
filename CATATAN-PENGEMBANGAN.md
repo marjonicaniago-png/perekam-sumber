@@ -131,3 +131,6 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 
 ## 3.31 (pengolah dex 20)
 - Hapus kata "percobaan" dari label dan laporan status untuk Penyaring neural saat merekam dan Mode air/kerumunan (fitur sudah terbukti jalan). Keterangan jeda/panas/48 kHz tetap.
+
+## 3.32 (pengolah dex 20)
+- Tambah AGC V2 (perata volume otomatis): efek vendor Samsung "Automatic Gain Control V2" dipasang ke sesi AudioRecord lewat UUID (luajava.newInstance). Setelan centang "agc2", default mati. Gagal/tidak didukung dilaporkan rapi (jalur tersembunyi Android bisa ditolak di Android baru). Status report menambah baris AGC V2.

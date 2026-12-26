@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.31"
+local VERSI = "3.32"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -217,7 +217,7 @@ end
 -- =====================================================
 local AWAL = {
   format = "m4a", kualitas = "tinggi", mik = "otomatis", mikSumber = "otomatis", saluran = "mono", batas = "0",
-  ns = "1", agc = "0", aec = "0", peringatan = "1", telepon = "1",
+  ns = "1", agc = "0", agc2 = "0", aec = "0", peringatan = "1", telepon = "1",
   bagikan = "0", suara = "1", bacakan = "1", pengingat = "0", nama = "0",
   -- Pengolah suara (awal = gaya Kajian di masjid)
   olah = "1", gaya = "kajian", bising = "sedang", dengung = "ringan", jelas = "sedang", bass = "-2",
@@ -234,7 +234,7 @@ local AWAL = {
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
   ttsSuaraNama = "Otomatis, bahasa Indonesia", ttsCepat = "1.0", ttsNada = "1.0", ttsVolume = "1.0", ttsJalur = "media",
 }
-local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "ns", "agc", "aec",
+local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "ns", "agc", "agc2", "aec",
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
@@ -381,6 +381,7 @@ local TAMPILAN = {
   { "judul", "Dinamika Suara" },
   { "pilih", "penguat" },
   { "centang", "agc", "Penguat suara otomatis bawaan HP" },
+  { "centang", "agc2", "Perata volume otomatis AGC V2 saat merekam, menyeimbangkan suara pelan dan keras. Belum tentu didukung HP" },
   { "centang", "ratakan", "Penyamaan volume, supaya suara tidak pecah" },
   { "centang", "fade", "Fade masuk dan keluar" },
 
@@ -1692,6 +1693,28 @@ local function siapkan(R, s, modeTes)
   pasang(NoiseSuppressor, s.ns == "1", "penghilang bising")
   pasang(AutomaticGainControl, s.agc == "1", "penguat suara")
   pasang(AcousticEchoCanceler, s.aec == "1", "peredam gema")
+  -- AGC V2: efek vendor (Samsung) lewat UUID, dipasang ke sesi rekam yang sama
+  if s.agc2 == "1" then
+    local okA, pesanA = pcall(function()
+      local AE = luajava.bindClass("android.media.audiofx.AudioEffect")
+      local tipe, uuid
+      for _, d in ipairs(luajava.astable(AE.queryEffects())) do
+        if tostring(d.name or ""):lower():find("gain control v2") then
+          tipe = d.type; uuid = d.uuid; break
+        end
+      end
+      if not uuid then error("tidak ada di HP") end
+      local efek = luajava.newInstance("android.media.audiofx.AudioEffect", tipe, uuid, 0, sid)
+      efek.setEnabled(true)
+      table.insert(R.efek, efek)
+    end)
+    if okA then
+      catatLog("AGC V2 (perata volume otomatis) dipasang")
+    else
+      catatLog("AGC V2 tidak bisa dipasang: " .. tostring(pesanA))
+      table.insert(tidakAda, "perata volume AGC V2")
+    end
+  end
   if #tidakAda > 0 then
     R.infoEfek = (table.concat(tidakAda, " dan ") .. " tidak tersedia di HP ini"):gsub("^%l", string.upper)
     catatLog(R.infoEfek)
@@ -3416,6 +3439,14 @@ local function laporanStatusFitur(s)
   t("Penghilang bising bawaan HP: " .. tandai(s.ns == "1", efekAda(NoiseSuppressor)))
   t("Peredam gema bawaan HP: " .. tandai(s.aec == "1", efekAda(AcousticEchoCanceler)))
   t("Penguat suara bawaan HP (AGC): " .. tandai(s.agc == "1", efekAda(AutomaticGainControl)))
+  local adaV2 = false
+  pcall(function()
+    local AE = luajava.bindClass("android.media.audiofx.AudioEffect")
+    for _, d in ipairs(luajava.astable(AE.queryEffects())) do
+      if tostring(d.name or ""):lower():find("gain control v2") then adaV2 = true break end
+    end
+  end)
+  t("Perata volume otomatis (AGC V2): " .. tandai(s.agc2 == "1", adaV2))
 
   t("== PENGOLAHAN SUARA (perangkat lunak, selalu bisa) ==")
   local olah = s.olah == "1"
