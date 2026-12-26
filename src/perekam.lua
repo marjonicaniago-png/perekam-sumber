@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.30"
+local VERSI = "3.31"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -315,10 +315,10 @@ local PILIHAN = {
       "Dekat, hanya yang cukup dekat masuk", "Sangat dekat, hanya suara dekat dan keras, selebihnya ditutup" } },
   { kunci = "suaraOrang", judul = "Utamakan suara manusia", nilai = { "0", "1" },
     label = { "Mati", "Hidup, redam suara selain suara manusia seperti kipas dan deru" } },
-  { kunci = "neuralRekam", judul = "Penyaring neural saat merekam (percobaan)", nilai = { "mati", "ringan", "sedang", "penuh" },
+  { kunci = "neuralRekam", judul = "Penyaring neural saat merekam", nilai = { "mati", "ringan", "sedang", "penuh" },
     label = { "Mati", "Ringan", "Sedang, buang air mengalir langsung saat merekam",
-      "Penuh, paling bersih. Percobaan: menambah sedikit jeda dan panas, hanya 48 kHz" } },
-  { kunci = "air", judul = "Mode air atau kerumunan (percobaan)", nilai = { "mati", "ringan", "sedang", "penuh" },
+      "Penuh, paling bersih. Menambah sedikit jeda dan panas, hanya 48 kHz" } },
+  { kunci = "air", judul = "Mode air atau kerumunan", nilai = { "mati", "ringan", "sedang", "penuh" },
     label = { "Mati", "Ringan, kurangi bising air atau kerumunan yang terus-menerus",
       "Sedang", "Penuh, paling kuat membuang air atau kerumunan. Suara bisa sedikit tipis, menambah sedikit jeda" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
@@ -3443,15 +3443,15 @@ local function laporanStatusFitur(s)
   end
   if nomorDex < 17 then
     nBelum = nBelum + 1
-    t("Penyaring neural (saat merekam, percobaan): pengolah masih nomor " .. nomorDex .. ", butuh nomor 17")
+    t("Penyaring neural (saat merekam): pengolah masih nomor " .. nomorDex .. ", butuh nomor 17")
   else
-    t("Penyaring neural (saat merekam, percobaan): " .. tandai(s.neuralRekam and s.neuralRekam ~= "mati", true))
+    t("Penyaring neural (saat merekam): " .. tandai(s.neuralRekam and s.neuralRekam ~= "mati", true))
   end
   if nomorDex < 18 then
     nBelum = nBelum + 1
-    t("Mode air atau kerumunan (percobaan): pengolah masih nomor " .. nomorDex .. ", butuh nomor 18")
+    t("Mode air atau kerumunan: pengolah masih nomor " .. nomorDex .. ", butuh nomor 18")
   else
-    t("Mode air atau kerumunan (percobaan): " .. tandai(s.air and s.air ~= "mati", true))
+    t("Mode air atau kerumunan: " .. tandai(s.air and s.air ~= "mati", true))
   end
 
   t("== PEMANTAUAN (dengar langsung) ==")

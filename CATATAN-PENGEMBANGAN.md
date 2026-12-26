@@ -128,3 +128,6 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - PERBAIKAN PENTING MP3: skala PCM ke LAME salah (nilai int16 apa adanya) membuat MP3 senyap; kini dikali 65536 sesuai harapan encodeBuffer float. Diverifikasi dengan DECODE kembali (ffmpeg volumedetect): mean -14 dB, bukan senyap.
 - Log dirapikan: baris "Mulai rekaman" menampilkan "mp3 (direkam WAV dulu)"; baris "Pengolah suara aktif" kini mencantumkan status mode air dan neural rekam.
 - NOMOR_PENGOLAH_MIN naik ke 20 (mewajibkan dex MP3 yang sudah diperbaiki).
+
+## 3.31 (pengolah dex 20)
+- Hapus kata "percobaan" dari label dan laporan status untuk Penyaring neural saat merekam dan Mode air/kerumunan (fitur sudah terbukti jalan). Keterangan jeda/panas/48 kHz tetap.
