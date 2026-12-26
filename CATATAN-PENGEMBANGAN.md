@@ -52,10 +52,25 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
   120 dan 350 ms. Jaring pengaman: kalaupun dorongan gagal, kursor tetap diam
   di nama menu yang diketuk, tidak melompat. Hanya plugin, pengolah tetap dex 15.
 
+- 3.24: Penyaring neural (RNNoise) bisa dipilih saat merapikan. Setelan baru
+  "neural" (mati/ringan/sedang/penuh) di menu Hasil dan Berbagi. Butuh pengolah
+  dex >= 16 (NOMOR_PENGOLAH_MIN naik ke 16). Mesin RNNoise ada di pengolah 3.16.
+
+## Penyaring neural (RNNoise klasik v0.1.1), di pengolah 3.16 = dex 16
+
+- Diport dari xiph/rnnoise tag v0.1.1 (bobot model ikut di repo, situs unduhan
+  model xiph diblokir). Port Java diverifikasi lawan versi C asli: SNR 97-102 dB,
+  beda hanya di pembulatan 16-bit (tak terdengar).
+- Dipasang sebagai TAHAP DEPAN di PembersihDalam (jalur rapikan/offline), bukan
+  saat merekam langsung. Hanya aktif pada 48 kHz. Kekuatan = campur kering/basah
+  (ringan 0.55, sedang 0.80, penuh 1.0). Bobot ditanam sebagai base64 (3 potongan).
+- Belum: jalur real-time saat merekam (kalau mau), dan MP3 (butuh encoder Java LAME).
+
 ## Riwayat nomor pengolah (dex)
 
 - 10 = plugin 3.6, 11 = 3.8, 12 = 3.10, 13 = 3.13,
-  14 = 3.14 (profil bunyi), 15 = 3.15 (mode salin langsung `buatLewat`).
+  14 = 3.14 (profil bunyi), 15 = 3.15 (mode salin langsung `buatLewat`),
+  16 = 3.16 (penyaring neural RNNoise).
 
 ## Rencana berikutnya
 

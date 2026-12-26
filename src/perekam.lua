@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.23"
+local VERSI = "3.24"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 15
+local NOMOR_PENGOLAH_MIN = 16
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -228,7 +228,7 @@ local AWAL = {
   latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
-  rapiJelas = "sedang", rapiRatakan = "1",
+  rapiJelas = "sedang", rapiRatakan = "1", neural = "mati",
   getarKuat = "kuat",
   -- Suara pemberitahuan
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
@@ -239,7 +239,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
   "jarakMasuk", "suaraOrang", "latensiRendah", "modeSetelan",
-  "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "getarKuat",
+  "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
 -- Gaya suara siap pakai
@@ -312,6 +312,9 @@ local PILIHAN = {
     label = { "Hemat, file paling kecil", "Sedang, bagus untuk ceramah", "Jernih, file sedikit lebih besar" } },
   { kunci = "rapiJelas", judul = "Kejelasan mik jepit saat merapikan", nilai = { "mati", "sedang", "kuat" },
     label = { "Mati, biarkan apa adanya", "Sedang, jelas dan natural", "Kuat, paling jelas" } },
+  { kunci = "neural", judul = "Penyaring neural saat merapikan", nilai = { "mati", "ringan", "sedang", "penuh" },
+    label = { "Mati", "Ringan", "Sedang, buang air mengalir dan deru lebar",
+      "Penuh, paling bersih, tapi suara bisa sedikit tumpul. Hanya untuk rekaman 48 kHz" } },
   { kunci = "getarKuat", judul = "Kekuatan getar", nilai = { "sedang", "kuat", "lebihkuat" },
     label = { "Sedang", "Kuat", "Lebih kuat" } },
   { kunci = "ttsMesin", judul = "Mesin suara", dinamis = true },
@@ -366,6 +369,7 @@ local TAMPILAN = {
   { "judul", "Hasil dan Berbagi" },
   { "pilih", "rapi" }, { "pilih", "rapiKualitas" }, { "pilih", "rapiJelas" },
   { "centang", "rapiRatakan", "Ratakan volume hasil bersih" },
+  { "pilih", "neural" },
   { "centang", "rapiPindai", "Ingatkan rekaman yang belum dirapikan saat plugin dibuka" },
   { "tombol", "bRapikan", "Rapikan rekaman yang belum dirapikan sekarang" },
   { "centang", "bagikan", "Bagikan setelah selesai" },
@@ -2544,6 +2548,10 @@ local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu,
     C.p = kelas.newInstance()
     C.pb = (opsi and opsi.lewat) and C.p.buatLewat(C.sr)
       or C.p.buatPembersih(C.sr, bising, deru or 1, jelas or 1, ratakan or 0)
+    -- Penyaring neural (hanya saat merapikan, bukan transcode; pengolah mengatur sendiri gate 48 kHz)
+    if not (opsi and opsi.lewat) and opsi and (opsi.neural or 0) > 0 then
+      pcall(function() C.pb.aturNeural(opsi.neural) end)
+    end
     C.out = (opsi and opsi.out) or pathBersih(path)
     local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
     -- Hasil mengikuti format sumber: Opus tetap Opus (OGG), selain itu M4A.
@@ -2645,7 +2653,7 @@ kirimBagikan = function(path)
 end
 
 -- Membersihkan dengan suara pemberitahuan + laporan ukuran.
-local function mulaiBersih(path, bising, deru, jelas, ratakan, kualitas, lalu, umumkan)
+local function mulaiBersih(path, bising, deru, jelas, ratakan, kualitas, lalu, umumkan, neural)
   local asalUk = File(path).length()
   bicara("Membersihkan, mohon tunggu sebentar.")
   nanti(500, function()
@@ -2675,7 +2683,7 @@ local function mulaiBersih(path, bising, deru, jelas, ratakan, kualitas, lalu, u
         end
       end
       if lalu then lalu(ok, out) end
-    end)
+    end, { neural = neural })
   end)
 end
 
@@ -2715,11 +2723,12 @@ rapikanSemua = function(daftar, s, i)
   local deru = TINGKAT2[s.dengung] or 1
   local jelas = ({ mati = 0, sedang = 1, kuat = 2 })[s.rapiJelas] or 1
   local ratakan = s.rapiRatakan == "1" and 1 or 0
+  local neural = ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.neural] or 0
   bicara("Merapikan " .. i .. " dari " .. #daftar .. ".")
   nanti(1500, function()
     mulaiBersih(path, bising, deru, jelas, ratakan, s.rapiKualitas or "sedang", function()
       rapikanSemua(daftar, s, i + 1)
-    end, false)
+    end, false, neural)
   end)
 end
 
@@ -2771,8 +2780,9 @@ tawarkanRapi = function(path, s, lalu)
   local jelas = ({ mati = 0, sedang = 1, kuat = 2 })[s.rapiJelas] or 1
   local ratakan = s.rapiRatakan == "1" and 1 or 0
   local kual = s.rapiKualitas or "sedang"
+  local neural = ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.neural] or 0
   if s.rapi == "otomatis" then
-    mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true)
+    mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true, neural)
     return
   end
   pilih("Rapikan rekaman ini sekarang?", {
@@ -2785,7 +2795,7 @@ tawarkanRapi = function(path, s, lalu)
       -- Putar dulu, lalu tawarkan lagi pilihan rapikan
       dengarkanRekaman(path, function() tawarkanRapi(path, s, lalu) end)
     elseif i == 2 then
-      mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true)
+      mulaiBersih(path, bising, deru, jelas, ratakan, kual, lalu, true, neural)
     elseif i == 4 then
       tandaiLewati(path)
       bicara("Baik, rekaman ini tidak ditawarkan lagi.")
