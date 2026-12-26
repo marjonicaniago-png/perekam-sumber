@@ -1,5 +1,5 @@
 -- =====================================================
--- Perekam Suara Jieshuo versi 3.18
+-- Perekam Suara Jieshuo versi 3.19
 -- Buatan Bang Joni
 -- Kritik dan saran: marjoni.rizki@gmail.com
 --
@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.18"
+local VERSI = "3.19"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 14
+local NOMOR_PENGOLAH_MIN = 15
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -72,7 +72,7 @@ local CTX = this or service
 REK = REK or { aktif = false }
 
 local berhentiSimpan, bukaPengaturan, mulaiRekam, pilih
-local tawarkanRapi, cariBelumRapi, rapikanSemua, cobaMikrofon, tawarkanBagikan
+local tawarkanRapi, cariBelumRapi, rapikanSemua, cobaMikrofon, tawarkanBagikan, kirimBagikan
 
 -- =====================================================
 -- ALAT BANTU
@@ -1860,7 +1860,7 @@ local function selesaiAkhir(R)
   end)
   if R.s.perbarui == "1" then nanti(4000, function() REK.cekHarian(false) end) end
   if R.s.bagikan == "1" then
-    pcall(function() service.shareFile(R.akhirPath) end)
+    if kirimBagikan then kirimBagikan(R.akhirPath) else pcall(function() service.shareFile(R.akhirPath) end) end
   elseif R.s.olah == "1" and R.s.rapi ~= "jangan" and R.akhirPath and File(R.akhirPath).exists() then
     -- Tawarkan merapikan dulu; tawaran Bagikan menyusul di dalam alur itu, dibersihkan atau tidak
     local jeda = R.s.rapi == "otomatis" and 1800 or 2600
@@ -2464,7 +2464,7 @@ local function bersihLangkah(C)
 end
 
 -- Membersihkan satu berkas. 'lalu(ok, pathHasil)' dipanggil saat selesai.
-local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu)
+local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu, opsi)
   local kelas = muatKelasPengolah()
   if not kelas then
     bicara("Pengolah suara belum terunduh, tidak bisa merapikan. Periksa internet.")
@@ -2491,11 +2491,13 @@ local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu)
     C.dec.configure(fmt, nil, nil, 0)
     C.dec.start()
     C.p = kelas.newInstance()
-    C.pb = C.p.buatPembersih(C.sr, bising, deru or 1, jelas or 1, ratakan or 0)
-    C.out = pathBersih(path)
+    C.pb = (opsi and opsi.lewat) and C.p.buatLewat(C.sr)
+      or C.p.buatPembersih(C.sr, bising, deru or 1, jelas or 1, ratakan or 0)
+    C.out = (opsi and opsi.out) or pathBersih(path)
     local br = BITRATE_RAPI[kualitas] or BITRATE_RAPI.sedang
-    -- Hasil bersih mengikuti format sumber: Opus tetap Opus (OGG), selain itu M4A
-    local outOpus = mime:find("opus") ~= nil
+    -- Hasil mengikuti format sumber: Opus tetap Opus (OGG), selain itu M4A.
+    -- paksaM4A memaksa keluaran M4A (dipakai saat berbagi ke WhatsApp).
+    local outOpus = not (opsi and opsi.paksaM4A) and mime:find("opus") ~= nil
     local okEnc = outOpus and pcall(function()
       local efmt = MediaFormat.createAudioFormat("audio/opus", C.sr, 1)
       efmt.setInteger(MediaFormat.KEY_BIT_RATE, br)
@@ -2509,7 +2511,7 @@ local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu)
       -- M4A (AAC), juga cadangan kalau Opus gagal di HP ini
       pcall(function() if C.enc then C.enc.release() end end)
       C.enc = nil
-      C.out = tanpaEkstensi(path) .. " bersih.m4a"
+      C.out = (opsi and opsi.out) or (tanpaEkstensi(path) .. " bersih.m4a")
       local efmt = MediaFormat.createAudioFormat("audio/mp4a-latm", C.sr, 1)
       efmt.setInteger(MediaFormat.KEY_BIT_RATE, br)
       efmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
@@ -2573,6 +2575,24 @@ local function bersihkanFile(path, bising, deru, jelas, ratakan, kualitas, lalu)
   REK.handler.postDelayed(Runnable{ run = putaran }, 8)
 end
 
+-- Berbagi berkas. File Opus (.ogg) ditolak WhatsApp, jadi diubah dulu ke M4A (salin langsung, tanpa olah).
+kirimBagikan = function(path)
+  if not (path and File(path).exists()) then return end
+  local e = ekstensi(path)
+  if e == ".ogg" or e == ".opus" then
+    bicara("Menyiapkan berkas untuk dibagikan, sebentar.")
+    local tmp = tanpaEkstensi(path) .. " bagikan.m4a"
+    bersihkanFile(path, 0, 0, 0, 0, "jernih", function(ok, out)
+      local kirim = (ok and out and File(out).exists()) and out or path
+      local okB = pcall(function() service.shareFile(kirim) end)
+      if not okB then bicara("Maaf, berbagi gagal dibuka.") end
+    end, { lewat = true, paksaM4A = true, out = tmp })
+  else
+    local okB = pcall(function() service.shareFile(path) end)
+    if not okB then bicara("Maaf, berbagi gagal dibuka.") end
+  end
+end
+
 -- Membersihkan dengan suara pemberitahuan + laporan ukuran.
 local function mulaiBersih(path, bising, deru, jelas, ratakan, kualitas, lalu, umumkan)
   local asalUk = File(path).length()
@@ -2597,8 +2617,7 @@ local function mulaiBersih(path, bising, deru, jelas, ratakan, kualitas, lalu, u
               "Tidak",
             }, function(j)
               if j == 1 then
-                local okB = pcall(function() service.shareFile(out) end)
-                if not okB then bicara("Maaf, berbagi gagal dibuka.") end
+                kirimBagikan(out)
               end
             end)
           end)
@@ -2690,10 +2709,7 @@ tawarkanBagikan = function(path)
   if not (path and File(path).exists()) then return end
   nanti(1000, function()
     pilih("Bagikan rekaman ini?", { "Ya, bagikan", "Tidak" }, function(i)
-      if i == 1 then
-        local okB = pcall(function() service.shareFile(path) end)
-        if not okB then bicara("Maaf, berbagi gagal dibuka.") end
-      end
+      if i == 1 then kirimBagikan(path) end
     end)
   end)
 end
