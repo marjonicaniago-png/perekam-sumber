@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.19"
+local VERSI = "3.20"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -225,6 +225,7 @@ local AWAL = {
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0",
+  panelGestur = "0", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   rapiJelas = "sedang", rapiRatakan = "1",
@@ -237,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang",
+  "jarakMasuk", "suaraOrang", "panelGestur", "latensiRendah", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -328,54 +329,68 @@ local PILIH = {}
 for _, p in ipairs(PILIHAN) do PILIH[p.kunci] = p end
 
 -- Susunan layar pengaturan
+-- Disusun dalam 8 bagian (tiap "judul" = satu menu bertingkat).
 local TAMPILAN = {
-  { "tombol", "bPanduan", "Panduan penggunaan" },
+  { "judul", "Sumber Audio" },
+  { "pilih", "mik" }, { "pilih", "mikSumber" }, { "pilih", "saluran" }, { "pilih", "batas" },
+  { "tombol", "bCobaMik", "Coba mikrofon, rekam 5 detik lalu putar ulang" },
+
+  { "judul", "Karakter Suara" },
+  { "centang", "olah", "Aktifkan pengolah suara" },
+  { "pilih", "gaya" }, { "pilih", "bass" }, { "pilih", "treble" }, { "pilih", "jelas" }, { "pilih", "imbang" },
+
+  { "judul", "Pengendalian Kebisingan" },
+  { "pilih", "bising" }, { "pilih", "dengung" }, { "pilih", "desis" }, { "pilih", "suaraOrang" },
+  { "centang", "ns", "Penghilang bising bawaan HP" },
+  { "centang", "aec", "Peredam gema bawaan HP" },
+  { "pilih", "kunci" }, { "pilih", "kunciKuat" },
   { "tombol", "bKalibrasi", "Kalibrasi pengunci suara dekat, 10 detik" },
   { "tombol", "bTempat", "Tempat kalibrasi tersimpan" },
-  { "judul", "Bagian perekaman" },
-  { "pilih", "format" }, { "pilih", "kualitas" }, { "pilih", "mik" }, { "pilih", "mikSumber" }, { "pilih", "saluran" }, { "pilih", "batas" },
-  { "tombol", "bCobaMik", "Coba mikrofon, rekam 5 detik lalu putar ulang" },
-  { "centang", "ns", "Penghilang bising bawaan HP" },
+
+  { "judul", "Jarak dan Arah" },
+  { "pilih", "jarakMasuk" },
+  { "centang", "duamik", "Mode dua mikrofon, hanya untuk HP di bawah setengah meter dari mulut. Suara pelan bisa ikut hilang" },
+
+  { "judul", "Dinamika Suara" },
+  { "pilih", "penguat" },
   { "centang", "agc", "Penguat suara otomatis bawaan HP" },
-  { "centang", "aec", "Peredam gema bawaan HP" },
-  { "judul", "Bagian pengolah suara" },
-  { "centang", "olah", "Aktifkan pengolah suara" },
-  { "pilih", "gaya" }, { "pilih", "bising" }, { "pilih", "dengung" }, { "pilih", "jelas" }, { "pilih", "bass" }, { "pilih", "treble" },
-  { "pilih", "desis" }, { "pilih", "imbang" }, { "pilih", "penguat" },
   { "centang", "ratakan", "Penyamaan volume, supaya suara tidak pecah" },
   { "centang", "fade", "Fade masuk dan keluar" },
-  { "pilih", "kunci" },
-  { "pilih", "kunciKuat" },
-  { "pilih", "jarakMasuk" },
-  { "pilih", "suaraOrang" },
-  { "centang", "duamik", "Mode dua mikrofon, hanya untuk HP di bawah setengah meter dari mulut. Suara pelan bisa ikut hilang" },
-  { "pilih", "dengar" },
-  { "pilih", "jedaDengar" },
-  { "judul", "Bagian merapikan rekaman" },
+
+  { "judul", "Perekaman" },
+  { "pilih", "format" }, { "pilih", "kualitas" },
+  { "pilih", "dengar" }, { "pilih", "jedaDengar" },
+  { "centang", "latensiRendah", "Dengar langsung latensi rendah, hanya earphone kabel. Suara Anda terdengar lebih cepat, tapi kalau HP tidak mendukung otomatis kembali ke cara biasa" },
+  { "tombol", "bFormatHP", "Format yang didukung HP ini" },
+
+  { "judul", "Hasil dan Berbagi" },
   { "pilih", "rapi" }, { "pilih", "rapiKualitas" }, { "pilih", "rapiJelas" },
   { "centang", "rapiRatakan", "Ratakan volume hasil bersih" },
   { "centang", "rapiPindai", "Ingatkan rekaman yang belum dirapikan saat plugin dibuka" },
   { "tombol", "bRapikan", "Rapikan rekaman yang belum dirapikan sekarang" },
-  { "judul", "Bagian kemudahan" },
-  { "centang", "peringatan", "Peringatan suara terlalu pelan atau keras" },
-  { "centang", "telepon", "Jeda otomatis saat ada telepon" },
   { "centang", "bagikan", "Bagikan setelah selesai" },
+  { "centang", "nama", "Beri nama saat selesai" },
+
+  { "judul", "Profil dan Sistem" },
+  { "centang", "panelGestur", "Panel gestur, saat plugin dibuka tampilkan menu pilihan (Rekam di atas) alih-alih langsung merekam" },
   { "centang", "suara", "Suara dan getar saat mulai dan berhenti" },
   { "pilih", "getarKuat" },
   { "centang", "bacakan", "Bacakan durasi dan ukuran file saat selesai" },
   { "centang", "pengingat", "Pengingat tiap 15 menit" },
-  { "centang", "nama", "Beri nama saat selesai" },
-  { "judul", "Bagian suara pemberitahuan" },
+  { "centang", "peringatan", "Peringatan suara terlalu pelan atau keras" },
+  { "centang", "telepon", "Jeda otomatis saat ada telepon" },
   { "pilih", "ttsMesin" }, { "pilih", "ttsSuara" }, { "pilih", "ttsCepat" }, { "pilih", "ttsNada" },
   { "pilih", "ttsVolume" }, { "pilih", "ttsJalur" },
   { "tombol", "bTesSuara", "Tes suara pemberitahuan" },
-  { "judul", "Bagian laporan dan pembaruan" },
   { "centang", "perbarui", "Periksa pembaruan otomatis, sekali sehari" },
   { "tombol", "bPeriksaHP", "Periksa kemampuan HP" },
   { "tombol", "bLaporan", "Buat dan kirim laporan ke email" },
   { "tombol", "bPerbaruiPlugin", "Perbarui plugin sekarang" },
   { "tombol", "bPerbarui", "Perbarui pengolah suara sekarang" },
+  { "tombol", "bPanduan", "Panduan penggunaan" },
 }
+-- Bagian yang tampil di mode Sederhana (sisanya hanya di Lanjutan)
+local BAGIAN_SEDERHANA = { ["Sumber Audio"] = true, ["Karakter Suara"] = true, ["Perekaman"] = true, ["Hasil dan Berbagi"] = true }
 
 local BITRATE = {
   m4a = { hemat = 64000, normal = 128000, tinggi = 192000 },
@@ -957,10 +972,47 @@ local function aturDengar(R, now)
         local tk = JEDA_DENGAR[R.s.jedaDengar] or JEDA_DENGAR["5"]
         local target = R.sr * R.chIn * 2 * tk.ms // 1000
         local besar = math.max(minB, target)
-        -- Cara lama (STREAM_MUSIC) yang terbukti berbunyi; latensi diatur lewat ukuran penyangga.
-        R.trackDengar = AudioTrack(AudioManager.STREAM_MUSIC, R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT, besar, AudioTrack.MODE_STREAM)
+        local dibuat = false
+        -- Jalur latensi rendah: hanya opsional dan hanya untuk earphone kabel/USB.
+        -- Kalau gagal dibuat, otomatis kembali ke cara lama yang terbukti berbunyi.
+        if R.s.latensiRendah == "1" and jenis ~= "Bluetooth" then
+          local okCepat = pcall(function()
+            local besarCepat = math.max(minB, R.sr * R.chIn * 2 * 20 // 1000) -- sekitar 20 milidetik
+            local attr = AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+              .build()
+            local fmt = AudioFormat.Builder()
+              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+              .setSampleRate(R.sr)
+              .setChannelMask(cfg)
+              .build()
+            local b = AudioTrack.Builder()
+              .setAudioAttributes(attr)
+              .setAudioFormat(fmt)
+              .setBufferSizeInBytes(besarCepat)
+              .setTransferMode(AudioTrack.MODE_STREAM)
+            pcall(function() b.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) end)
+            local tr = b.build()
+            if tr.getState() ~= AudioTrack.STATE_INITIALIZED then tr.release(); error("track latensi rendah gagal init") end
+            R.trackDengar = tr
+            R.trackDengarBesar = besarCepat
+            R.dengarCepat = true
+          end)
+          if okCepat then
+            dibuat = true
+          else
+            R.trackDengar = nil
+            catatLog("Dengar langsung latensi rendah tidak didukung, kembali ke cara biasa")
+          end
+        end
+        if not dibuat then
+          -- Cara lama (STREAM_MUSIC) yang terbukti berbunyi; latensi diatur lewat ukuran penyangga.
+          R.trackDengar = AudioTrack(AudioManager.STREAM_MUSIC, R.sr, cfg, AudioFormat.ENCODING_PCM_16BIT, besar, AudioTrack.MODE_STREAM)
+          R.trackDengarBesar = besar
+          R.dengarCepat = false
+        end
         R.trackDengar.setVolume(R.dengarVol)
-        R.trackDengarBesar = besar
       end
       R.trackDengar.flush()
       R.trackDengar.play()
@@ -971,7 +1023,7 @@ local function aturDengar(R, now)
       if R.olah then pcall(function() R.olah.kosongkanMonitor() end) end
       local jeda = bulat(R.trackDengarBesar * 1000 / (R.sr * R.chIn * 2)) + 55 + (jenis == "Bluetooth" and 200 or 0)
       local nm = namaEarphone(R.am)
-      catatLog("Dengar langsung aktif lewat earphone " .. jenis .. (nm and (" (" .. nm .. ")") or "") .. ", tingkat " .. tostring(R.s.jedaDengar) .. ", perkiraan jeda " .. jeda .. " milidetik")
+      catatLog("Dengar langsung aktif lewat earphone " .. jenis .. (nm and (" (" .. nm .. ")") or "") .. (R.dengarCepat and ", mode latensi rendah" or "") .. ", tingkat " .. tostring(R.s.jedaDengar) .. ", perkiraan jeda " .. jeda .. " milidetik")
       if R.s.suara == "1" then
         bicara("Dengar langsung, jeda sekitar " .. jeda .. " milidetik" .. (jenis == "Bluetooth" and ", lewat Bluetooth" or "") .. ".")
       end
@@ -2961,6 +3013,20 @@ local function ujiStereo(sumber)
     kembar, selisih, tingkat, kembar > 90 and "stereo palsu (satu mikrofon)" or "dua mikrofon nyata")
 end
 
+local FORMAT_HP = { { "audio/mp4a-latm", "M4A (AAC)" }, { "audio/opus", "Opus" },
+  { "audio/flac", "FLAC" }, { "audio/amr-wb", "AMR-WB" } }
+local function cekFormatHP()
+  local L = { "WAV: selalu bisa, tanpa kompres" }
+  for _, m in ipairs(FORMAT_HP) do
+    local ok = pcall(function()
+      local c = MediaCodec.createEncoderByType(m[1])
+      c.release()
+    end)
+    L[#L + 1] = m[2] .. ": " .. (ok and "didukung" or "tidak didukung")
+  end
+  return L
+end
+
 local function cekKemampuan()
   local L = {}
   local function t(x) L[#L + 1] = tostring(x) end
@@ -3009,14 +3075,7 @@ local function cekKemampuan()
     local ok, ada = pcall(function() return e[1].isAvailable() end)
     t(e[2] .. ": " .. ((ok and ada) and "tersedia" or "tidak tersedia"))
   end
-  for _, m in ipairs({ { "audio/mp4a-latm", "M4A (AAC)" }, { "audio/opus", "Opus" },
-    { "audio/flac", "FLAC" }, { "audio/amr-wb", "AMR-WB" } }) do
-    local ok = pcall(function()
-      local c = MediaCodec.createEncoderByType(m[1])
-      c.release()
-    end)
-    t("Format " .. m[2] .. ": " .. (ok and "didukung" or "tidak didukung"))
-  end
+  for _, baris in ipairs(cekFormatHP()) do t("Format " .. baris) end
   pcall(function()
     local am = service.getSystemService(Context.AUDIO_SERVICE)
     local nama = { [15] = "bawaan", [3] = "kabel", [11] = "USB", [22] = "USB headset", [7] = "Bluetooth", [26] = "Bluetooth LE" }
@@ -3457,275 +3516,408 @@ end
 
 bukaPengaturan = function()
   local s, ada = muatSetelan()
-  local ids = {}
-  local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
-  local pengantar = "Ketuk pilihan untuk mengganti. Setelah selesai, ketuk Simpan dan tutup di bagian bawah."
-  if not ada then pengantar = "Selamat datang. " .. pengantar end
-  table.insert(isi, { TextView, text = pengantar, layout_width = "fill", padding = "4dp" })
-  local daftarCentang = {}
-  for _, t in ipairs(TAMPILAN) do
-    if t[1] == "judul" then
-      table.insert(isi, { TextView, text = t[2], layout_width = "fill", padding = "8dp", textSize = "18sp" })
-    elseif t[1] == "pilih" then
-      table.insert(isi, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
-    elseif t[1] == "centang" then
-      table.insert(isi, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
-      table.insert(daftarCentang, t[2])
-    elseif t[1] == "tombol" then
-      table.insert(isi, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
+  local lanjutan = (s.modeSetelan ~= "sederhana")
+
+  -- Pecah TAMPILAN jadi bagian-bagian, satu per "judul"
+  local SECS = {}
+  do
+    local cur
+    for _, t in ipairs(TAMPILAN) do
+      if t[1] == "judul" then
+        cur = { judul = t[2], entri = {}, sederhana = BAGIAN_SEDERHANA[t[2]] == true }
+        SECS[#SECS + 1] = cur
+      elseif cur then
+        cur.entri[#cur.entri + 1] = t
+      end
     end
   end
-  table.insert(isi, { TextView, text = "Tindakan", layout_width = "fill", padding = "8dp", textSize = "18sp" })
-  table.insert(isi, { Button, id = "bTes", text = "Tes bandingkan 7 detik, sebelum dan sesudah diolah", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bAwal", text = "Kembalikan ke pengaturan awal", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false })
-  table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
 
-  local d = LuaDialog(CTX)
-  d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
-  d.setTitle("Pengaturan Perekam Suara")
+  local tampilDaftar  -- dideklarasikan dulu, diisi di bawah
 
-  local function segarkan()
+  -- Memasang semua handler yang mungkin ada pada sebuah dialog.
+  -- Tiap handler dijaga "if ids[...]" supaya aman walau tombolnya tidak ada.
+  local function pasangHandler(ids, d, segarkan, ambilCentang)
     for _, p in ipairs(PILIHAN) do
-      local lbl = labelDari(p, s[p.kunci], s)
-      if p.kunci == "kunci" and s.kunci == "kalibrasi" and s.kunciTempat ~= "" then lbl = lbl .. ", terakhir " .. tostring(s.kunciTempat) end
-      ids["p_" .. p.kunci].setText(p.judul .. ": " .. lbl .. ". Ketuk untuk mengganti")
-    end
-    for _, k in ipairs(daftarCentang) do
-      ids["c_" .. k].setChecked(s[k] == "1")
-    end
-  end
-  local function ambilCentang()
-    for _, k in ipairs(daftarCentang) do
-      s[k] = ids["c_" .. k].isChecked() and "1" or "0"
-    end
-  end
-  segarkan()
-
-  for _, p in ipairs(PILIHAN) do
-    ids["p_" .. p.kunci].onClick = function()
-      ambilCentang()
-      if p.dinamis then
-        local ok, nilai, label
-        if p.kunci == "ttsMesin" then
-          ok, nilai, label = pcall(daftarMesin)
-        else
-          ok, nilai, label = pcall(daftarSuara, s.ttsMesin)
+      local b = ids["p_" .. p.kunci]
+      if b then
+        b.onClick = function()
+          ambilCentang()
+          if p.dinamis then
+            local ok, nilai, label
+            if p.kunci == "ttsMesin" then
+              ok, nilai, label = pcall(daftarMesin)
+            else
+              ok, nilai, label = pcall(daftarSuara, s.ttsMesin)
+            end
+            if not ok or not nilai then
+              pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
+              if not ok then catatLog("Daftar " .. p.judul .. " gagal: " .. tostring(nilai)) end
+              return
+            end
+            pilih(p.judul, label, function(i)
+              s[p.kunci] = nilai[i]
+              s[p.kunci .. "Nama"] = label[i]
+              if p.kunci == "ttsMesin" then
+                s.ttsSuara, s.ttsSuaraNama = "otomatis", "Otomatis, bahasa Indonesia"
+                if nilai[i] ~= "jieshuo" then pcall(ambilTTS, nilai[i]) end
+              end
+              segarkan()
+              pcall(function() service.asyncSpeak(p.judul .. ", " .. label[i]) end)
+            end)
+            return
+          end
+          pilih(p.judul, p.label, function(i)
+            s[p.kunci] = p.nilai[i]
+            local ucap = p.judul .. ", " .. p.label[i]
+            if p.kunci == "gaya" and GAYA[p.nilai[i]] then
+              for k, v in pairs(GAYA[p.nilai[i]]) do s[k] = v end
+              s.olah = "1"
+              ucap = ucap .. ". Pengaturan pengolah suara disesuaikan."
+            elseif KUNCI_GAYA[p.kunci] and s.gaya ~= "sendiri" then
+              s.gaya = "sendiri"
+              ucap = ucap .. ". Gaya suara menjadi Atur sendiri."
+            elseif p.kunci == "ttsJalur" and (p.nilai[i] == "dering" or p.nilai[i] == "notifikasi") then
+              local okR, mode = pcall(function() return bulat(service.getSystemService(Context.AUDIO_SERVICE).getRingerMode()) end)
+              if okR and mode ~= 2 then
+                ucap = ucap .. ". Perhatian, HP sedang senyap atau getar, jadi suara di jalur ini tidak akan terdengar."
+              else
+                ucap = ucap .. ". Jalur ini ikut diam kalau HP disenyapkan."
+              end
+            end
+            segarkan()
+            bicara(ucap)
+          end)
         end
-        if not ok or not nilai then
-          pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
-          if not ok then catatLog("Daftar " .. p.judul .. " gagal: " .. tostring(nilai)) end
+      end
+    end
+
+    -- Mengubah penyamaan volume juga membuat gaya menjadi Atur sendiri
+    if ids.c_ratakan then
+      ids.c_ratakan.onClick = function()
+        ambilCentang()
+        if s.gaya ~= "sendiri" then
+          s.gaya = "sendiri"
+          segarkan()
+          bicara("Gaya suara menjadi Atur sendiri.")
+        end
+      end
+    end
+
+    if ids.bPerbarui then
+      ids.bPerbarui.onClick = function()
+        bicara("Memeriksa pengolah suara.")
+        nanti(800, function()
+          local ok, siap, baru, nomor = pcall(perbaruiPustaka, true)
+          if not ok then
+            gagal("Pemeriksaan gagal", siap)
+          elseif baru then
+            bicara("Pengolah suara diperbarui ke nomor " .. tostring(nomor) .. ".")
+          elseif siap then
+            bicara("Pengolah suara sudah yang terbaru, nomor " .. tostring(nomor) .. ".")
+          else
+            bicara("Pengolah suara belum bisa diunduh. Periksa internet.")
+          end
+        end)
+      end
+    end
+
+    if ids.bPanduan then ids.bPanduan.onClick = function() bukaPanduan() end end
+
+    if ids.bCobaMik then
+      ids.bCobaMik.onClick = function()
+        ambilCentang()
+        pcall(simpanSetelan, s)
+        d.hide()
+        cobaMikrofon(s)
+      end
+    end
+
+    if ids.bRapikan then
+      ids.bRapikan.onClick = function()
+        if REK.aktif then
+          bicara("Merapikan hanya bisa saat tidak merekam.")
           return
         end
-        pilih(p.judul, label, function(i)
-          s[p.kunci] = nilai[i]
-          s[p.kunci .. "Nama"] = label[i]
-          if p.kunci == "ttsMesin" then
-            s.ttsSuara, s.ttsSuaraNama = "otomatis", "Otomatis, bahasa Indonesia"
-            if nilai[i] ~= "jieshuo" then pcall(ambilTTS, nilai[i]) end
-          end
-          segarkan()
-          pcall(function() service.asyncSpeak(p.judul .. ", " .. label[i]) end)
+        ambilCentang()
+        pcall(simpanSetelan, s)
+        local belum = cariBelumRapi()
+        if #belum == 0 then
+          bicara("Tidak ada rekaman yang belum dirapikan.")
+          return
+        end
+        d.hide()
+        pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
+          "Rapikan semua sekarang",
+          "Batal",
+        }, function(i)
+          if i == 1 then rapikanSemua(belum, s) end
         end)
-        return
       end
-      pilih(p.judul, p.label, function(i)
-        s[p.kunci] = p.nilai[i]
-        local ucap = p.judul .. ", " .. p.label[i]
-        if p.kunci == "gaya" and GAYA[p.nilai[i]] then
-          for k, v in pairs(GAYA[p.nilai[i]]) do s[k] = v end
-          s.olah = "1"
-          ucap = ucap .. ". Pengaturan pengolah suara disesuaikan."
-        elseif KUNCI_GAYA[p.kunci] and s.gaya ~= "sendiri" then
-          s.gaya = "sendiri"
-          ucap = ucap .. ". Gaya suara menjadi Atur sendiri."
-        elseif p.kunci == "ttsJalur" and (p.nilai[i] == "dering" or p.nilai[i] == "notifikasi") then
-          local okR, mode = pcall(function() return bulat(service.getSystemService(Context.AUDIO_SERVICE).getRingerMode()) end)
-          if okR and mode ~= 2 then
-            ucap = ucap .. ". Perhatian, HP sedang senyap atau getar, jadi suara di jalur ini tidak akan terdengar."
+    end
+
+    if ids.bTesSuara then
+      ids.bTesSuara.onClick = function()
+        ambilCentang()
+        local contoh = "Ini contoh suara pemberitahuan Perekam Suara Jieshuo."
+        local ok, hasil = pcall(bicaraDengan, s, contoh)
+        if not (ok and hasil) then
+          if s.ttsMesin == "jieshuo" then
+            pcall(function() service.asyncSpeak(contoh) end)
           else
-            ucap = ucap .. ". Jalur ini ikut diam kalau HP disenyapkan."
+            if not ok then catatLog("Tes suara gagal: " .. tostring(hasil)) end
+            pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
           end
         end
+      end
+    end
+
+    if ids.bKalibrasi then
+      ids.bKalibrasi.onClick = function()
+        if REK.aktif then
+          bicara("Kalibrasi hanya bisa saat tidak merekam.")
+          return
+        end
+        ambilCentang()
+        pcall(simpanSetelan, s)
+        d.hide()
+        local salinan = salin(s)
+        salinan.olah = "1"
+        if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
+        bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
+        nanti(8000, function() mulaiRekam(salinan, "kal") end)
+      end
+    end
+
+    if ids.bTempat then
+      ids.bTempat.onClick = function()
+        d.hide()
+        local ok, err = pcall(bukaTempat)
+        if not ok then gagal("Daftar tempat gagal dibuka", err) end
+      end
+    end
+
+    if ids.bFormatHP then
+      ids.bFormatHP.onClick = function()
+        bicara("Memeriksa format yang didukung.")
+        nanti(300, function()
+          local L = cekFormatHP()
+          for _, x in ipairs(L) do catatLog("Format HP: " .. x) end
+          tampilTeks("Format yang didukung HP ini", table.concat(L, "\n"))
+        end)
+      end
+    end
+
+    if ids.bPeriksaHP then
+      ids.bPeriksaHP.onClick = function()
+        if REK.aktif then
+          bicara("Pemeriksaan HP hanya bisa saat tidak merekam.")
+          return
+        end
+        bicara("Memeriksa kemampuan HP. Mohon tunggu sekitar 5 detik.")
+        nanti(1500, function()
+          local L = cekKemampuan()
+          for _, x in ipairs(L) do catatLog("Periksa HP: " .. x) end
+          tampilTeks("Kemampuan HP", table.concat(L, "\n"))
+        end)
+      end
+    end
+
+    if ids.bLaporan then
+      ids.bLaporan.onClick = function()
+        if REK.aktif then
+          bicara("Laporan hanya bisa dibuat saat tidak merekam.")
+          return
+        end
+        ambilCentang()
+        pcall(simpanSetelan, s)
+        d.hide()
+        bicara("Menyiapkan laporan. Mohon tunggu sekitar 5 detik.")
+        nanti(1500, function()
+          local teks, model = buatLaporan()
+          local ok = pcall(kirimEmail, "Laporan Perekam Suara Jieshuo " .. VERSI .. ", " .. model, teks)
+          if ok then
+            bicara("Laporan siap di aplikasi email. Periksa, lalu tekan kirim.")
+          else
+            bicara("Aplikasi email tidak ditemukan. Laporan disimpan di folder jieshuo, PerekamBangJoni, file laporan.")
+          end
+        end)
+      end
+    end
+
+    if ids.bPerbaruiPlugin then
+      ids.bPerbaruiPlugin.onClick = function()
+        d.hide()
+        bicara("Memeriksa pembaruan plugin dan pengolah suara.")
+        nanti(800, function()
+          pcall(perbaruiPustaka, true)
+          cekPembaruanPlugin(true)
+          pcall(unduhPanduan)
+        end)
+      end
+    end
+
+    if ids.bTes then
+      ids.bTes.onClick = function()
+        if REK.aktif then
+          bicara("Tes tidak bisa dilakukan saat sedang merekam.")
+          return
+        end
+        ambilCentang()
+        pcall(simpanSetelan, s)
+        d.hide()
+        bicara("Pengaturan disimpan. Tes segera dimulai. Diam 2 detik dulu, lalu bicaralah.")
+        local salinan = salin(s)
+        nanti(4500, function() mulaiRekam(salinan, true) end)
+      end
+    end
+
+    if ids.bTentang then ids.bTentang.onClick = function() tentang() end end
+
+    if ids.bSimpan then
+      ids.bSimpan.onClick = function()
+        ambilCentang()
+        local ok, err = pcall(simpanSetelan, s)
+        d.hide()
+        if not ok then gagal("Pengaturan gagal disimpan", err) return end
+        if REK.aktif then
+          bicara("Pengaturan disimpan. Berlaku untuk rekaman berikutnya.")
+        else
+          bicara("Pengaturan disimpan. Jalankan plugin lagi untuk mulai merekam.")
+        end
+      end
+    end
+
+    if ids.bAwal then
+      ids.bAwal.onClick = function()
+        for k, v in pairs(AWAL) do s[k] = v end
         segarkan()
-        bicara(ucap)
-      end)
-    end
-  end
-
-  -- Mengubah penyamaan volume juga membuat gaya menjadi Atur sendiri
-  ids.c_ratakan.onClick = function()
-    ambilCentang()
-    if s.gaya ~= "sendiri" then
-      s.gaya = "sendiri"
-      segarkan()
-      bicara("Gaya suara menjadi Atur sendiri.")
-    end
-  end
-
-  ids.bPerbarui.onClick = function()
-    bicara("Memeriksa pengolah suara.")
-    nanti(800, function()
-      local ok, siap, baru, nomor = pcall(perbaruiPustaka, true)
-      if not ok then
-        gagal("Pemeriksaan gagal", siap)
-      elseif baru then
-        bicara("Pengolah suara diperbarui ke nomor " .. tostring(nomor) .. ".")
-      elseif siap then
-        bicara("Pengolah suara sudah yang terbaru, nomor " .. tostring(nomor) .. ".")
-      else
-        bicara("Pengolah suara belum bisa diunduh. Periksa internet.")
+        bicara("Dikembalikan ke pengaturan awal. Ketuk Simpan dan tutup untuk menyimpan.")
       end
-    end)
-  end
-
-  ids.bPanduan.onClick = function() bukaPanduan() end
-
-  ids.bCobaMik.onClick = function()
-    ambilCentang()
-    pcall(simpanSetelan, s)
-    d.hide()
-    cobaMikrofon(s)
-  end
-
-  ids.bRapikan.onClick = function()
-    if REK.aktif then
-      bicara("Merapikan hanya bisa saat tidak merekam.")
-      return
     end
-    ambilCentang()
-    pcall(simpanSetelan, s)
-    local belum = cariBelumRapi()
-    if #belum == 0 then
-      bicara("Tidak ada rekaman yang belum dirapikan.")
-      return
-    end
-    d.hide()
-    pilih("Ada " .. #belum .. " rekaman belum dirapikan", {
-      "Rapikan semua sekarang",
-      "Batal",
-    }, function(i)
-      if i == 1 then rapikanSemua(belum, s) end
-    end)
-  end
 
-  ids.bTesSuara.onClick = function()
-    ambilCentang()
-    local contoh = "Ini contoh suara pemberitahuan Perekam Suara Jieshuo."
-    local ok, hasil = pcall(bicaraDengan, s, contoh)
-    if not (ok and hasil) then
-      if s.ttsMesin == "jieshuo" then
-        pcall(function() service.asyncSpeak(contoh) end)
-      else
-        if not ok then catatLog("Tes suara gagal: " .. tostring(hasil)) end
-        pcall(function() service.asyncSpeak("Mesin suara sedang disiapkan. Coba lagi sebentar.") end)
+    if ids.bTutup then
+      ids.bTutup.onClick = function()
+        d.hide()
+        bicara("Ditutup tanpa menyimpan.")
       end
     end
   end
 
-  ids.bKalibrasi.onClick = function()
-    if REK.aktif then
-      bicara("Kalibrasi hanya bisa saat tidak merekam.")
-      return
-    end
-    ambilCentang()
-    pcall(simpanSetelan, s)
-    d.hide()
-    local salinan = salin(s)
-    salinan.olah = "1"
-    if not izinLokasi() then catatLog("Kalibrasi tanpa izin lokasi") end
-    bicara("Kalibrasi. Letakkan HP di posisi yang akan dipakai. Setelah bunyi, diam 3 detik, lalu bicara biasa selama 7 detik.")
-    nanti(8000, function() mulaiRekam(salinan, "kal") end)
-  end
-  ids.bTempat.onClick = function()
-    d.hide()
-    local ok, err = pcall(bukaTempat)
-    if not ok then gagal("Daftar tempat gagal dibuka", err) end
-  end
-
-  ids.bPeriksaHP.onClick = function()
-    if REK.aktif then
-      bicara("Pemeriksaan HP hanya bisa saat tidak merekam.")
-      return
-    end
-    bicara("Memeriksa kemampuan HP. Mohon tunggu sekitar 5 detik.")
-    nanti(1500, function()
-      local L = cekKemampuan()
-      for _, x in ipairs(L) do catatLog("Periksa HP: " .. x) end
-      tampilTeks("Kemampuan HP", table.concat(L, "\n"))
-    end)
-  end
-
-  ids.bLaporan.onClick = function()
-    if REK.aktif then
-      bicara("Laporan hanya bisa dibuat saat tidak merekam.")
-      return
-    end
-    ambilCentang()
-    pcall(simpanSetelan, s)
-    d.hide()
-    bicara("Menyiapkan laporan. Mohon tunggu sekitar 5 detik.")
-    nanti(1500, function()
-      local teks, model = buatLaporan()
-      local ok = pcall(kirimEmail, "Laporan Perekam Suara Jieshuo " .. VERSI .. ", " .. model, teks)
-      if ok then
-        bicara("Laporan siap di aplikasi email. Periksa, lalu tekan kirim.")
-      else
-        bicara("Aplikasi email tidak ditemukan. Laporan disimpan di folder jieshuo, PerekamBangJoni, file laporan.")
+  -- Membangun segarkan/ambilCentang untuk kumpulan centang tertentu di satu dialog
+  local function buatSegar(ids, daftarCentang)
+    local function segarkan()
+      for _, p in ipairs(PILIHAN) do
+        local b = ids["p_" .. p.kunci]
+        if b then
+          local lbl = labelDari(p, s[p.kunci], s)
+          if p.kunci == "kunci" and s.kunci == "kalibrasi" and s.kunciTempat ~= "" then lbl = lbl .. ", terakhir " .. tostring(s.kunciTempat) end
+          b.setText(p.judul .. ": " .. lbl .. ". Ketuk untuk mengganti")
+        end
       end
-    end)
-  end
-
-  ids.bPerbaruiPlugin.onClick = function()
-    d.hide()
-    bicara("Memeriksa pembaruan plugin dan pengolah suara.")
-    nanti(800, function()
-      pcall(perbaruiPustaka, true)
-      cekPembaruanPlugin(true)
-      pcall(unduhPanduan)
-    end)
-  end
-
-  ids.bSimpan.onClick = function()
-    ambilCentang()
-    local ok, err = pcall(simpanSetelan, s)
-    d.hide()
-    if not ok then gagal("Pengaturan gagal disimpan", err) return end
-    if REK.aktif then
-      bicara("Pengaturan disimpan. Berlaku untuk rekaman berikutnya.")
-    else
-      bicara("Pengaturan disimpan. Jalankan plugin lagi untuk mulai merekam.")
+      for _, k in ipairs(daftarCentang) do
+        if ids["c_" .. k] then ids["c_" .. k].setChecked(s[k] == "1") end
+      end
     end
+    local function ambilCentang()
+      for _, k in ipairs(daftarCentang) do
+        if ids["c_" .. k] then s[k] = ids["c_" .. k].isChecked() and "1" or "0" end
+      end
+    end
+    return segarkan, ambilCentang
   end
 
-  ids.bAwal.onClick = function()
-    for k, v in pairs(AWAL) do s[k] = v end
+  -- Halaman satu bagian (menu drill-down): isinya + Simpan + Kembali + Tutup
+  local function bukaBagian(sec)
+    local ids = {}
+    local daftarCentang = {}
+    local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
+    table.insert(isi, { TextView, text = sec.judul, layout_width = "fill", padding = "8dp", textSize = "18sp" })
+    for _, t in ipairs(sec.entri) do
+      if t[1] == "pilih" then
+        table.insert(isi, { Button, id = "p_" .. t[2], layout_width = "fill", allCaps = false })
+      elseif t[1] == "centang" then
+        table.insert(isi, { CheckBox, id = "c_" .. t[2], text = t[3], layout_width = "fill", padding = "6dp" })
+        table.insert(daftarCentang, t[2])
+      elseif t[1] == "tombol" then
+        table.insert(isi, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false })
+      end
+    end
+    table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
+    table.insert(isi, { Button, id = "bKembali", text = "Kembali ke daftar menu", layout_width = "fill", allCaps = false })
+    table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
+
+    local d = LuaDialog(CTX)
+    d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
+    d.setTitle(sec.judul)
+
+    local segarkan, ambilCentang = buatSegar(ids, daftarCentang)
     segarkan()
-    bicara("Dikembalikan ke pengaturan awal. Ketuk Simpan dan tutup untuk menyimpan.")
-  end
-
-  ids.bTes.onClick = function()
-    if REK.aktif then
-      bicara("Tes tidak bisa dilakukan saat sedang merekam.")
-      return
+    pasangHandler(ids, d, segarkan, ambilCentang)
+    ids.bKembali.onClick = function()
+      ambilCentang()
+      d.hide()
+      tampilDaftar()
     end
-    ambilCentang()
-    pcall(simpanSetelan, s)
-    d.hide()
-    bicara("Pengaturan disimpan. Tes segera dimulai. Diam 2 detik dulu, lalu bicaralah.")
-    local salinan = salin(s)
-    nanti(4500, function() mulaiRekam(salinan, true) end)
+    d.show()
+    bicara(sec.judul .. ". " .. #sec.entri .. " pengaturan.")
   end
 
-  ids.bTentang.onClick = function() tentang() end
+  -- Halaman utama: toggle mode + daftar menu + tindakan umum
+  tampilDaftar = function()
+    local ids = {}
+    local isi = { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp" }
+    local pengantar = "Pilih menu untuk membukanya. Satu menu terbuka sekali. Di tiap menu ada Simpan dan Kembali."
+    if not ada then pengantar = "Selamat datang. " .. pengantar end
+    table.insert(isi, { TextView, text = pengantar, layout_width = "fill", padding = "4dp" })
+    table.insert(isi, { Button, id = "bMode", layout_width = "fill", allCaps = false })
 
-  ids.bTutup.onClick = function()
-    d.hide()
-    bicara("Ditutup tanpa menyimpan.")
+    local tampilSec = {}
+    for i, sec in ipairs(SECS) do
+      if lanjutan or sec.sederhana then
+        tampilSec[#tampilSec + 1] = i
+        table.insert(isi, { Button, id = "sec_" .. i, text = "Menu: " .. sec.judul, layout_width = "fill", allCaps = false })
+      end
+    end
+
+    table.insert(isi, { TextView, text = "Tindakan", layout_width = "fill", padding = "8dp", textSize = "18sp" })
+    table.insert(isi, { Button, id = "bTes", text = "Tes bandingkan 7 detik, sebelum dan sesudah diolah", layout_width = "fill", allCaps = false })
+    table.insert(isi, { Button, id = "bSimpan", text = "Simpan dan tutup", layout_width = "fill", allCaps = false })
+    table.insert(isi, { Button, id = "bAwal", text = "Kembalikan ke pengaturan awal", layout_width = "fill", allCaps = false })
+    table.insert(isi, { Button, id = "bTentang", text = "Tentang plugin", layout_width = "fill", allCaps = false })
+    table.insert(isi, { Button, id = "bTutup", text = "Tutup tanpa menyimpan", layout_width = "fill", allCaps = false })
+
+    local d = LuaDialog(CTX)
+    d.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill", isi }, ids)
+    d.setTitle("Pengaturan Perekam Suara")
+
+    local function labelMode()
+      if lanjutan then
+        ids.bMode.setText("Mode: Lanjutan, semua menu. Ketuk untuk Sederhana")
+      else
+        ids.bMode.setText("Mode: Sederhana, menu penting saja. Ketuk untuk Lanjutan")
+      end
+    end
+    labelMode()
+
+    local segarkan, ambilCentang = buatSegar(ids, {})
+    pasangHandler(ids, d, segarkan, ambilCentang)
+
+    ids.bMode.onClick = function()
+      lanjutan = not lanjutan
+      s.modeSetelan = lanjutan and "lanjutan" or "sederhana"
+      d.hide()
+      tampilDaftar()
+    end
+    for _, i in ipairs(tampilSec) do
+      ids["sec_" .. i].onClick = function()
+        d.hide()
+        bukaBagian(SECS[i])
+      end
+    end
+    d.show()
   end
 
-  d.show()
+  tampilDaftar()
 end
 
 local function lanjutkan(R, ucapan)
@@ -3804,6 +3996,31 @@ end
 -- =====================================================
 -- JALUR UTAMA
 -- =====================================================
+-- Panel gestur: menu pilihan saat plugin dibuka, Rekam selalu di atas.
+local function panelUtama(s)
+  local belum = {}
+  pcall(function() belum = cariBelumRapi() end)
+  local item, aksi = {}, {}
+  local function tambah(teks, kode) item[#item + 1] = teks; aksi[#aksi + 1] = kode end
+  tambah("Mulai rekam sekarang", "rekam")
+  if #belum > 0 then tambah("Rapikan " .. #belum .. " rekaman lama", "rapikan") end
+  tambah("Pengaturan", "atur")
+  tambah("Panduan penggunaan", "panduan")
+  tambah("Tutup", "tutup")
+  pilih("Perekam Suara Jieshuo", item, function(i)
+    local a = aksi[i]
+    if a == "rekam" then
+      mulaiRekam(s, false)
+    elseif a == "rapikan" then
+      rapikanSemua(belum, s)
+    elseif a == "atur" then
+      bukaPengaturan()
+    elseif a == "panduan" then
+      bukaPanduan()
+    end
+  end)
+end
+
 local function utama()
   if not REK.handler then REK.handler = Handler(Looper.getMainLooper()) end
   pcall(function()
@@ -3846,6 +4063,11 @@ local function utama()
       bukaPengaturan()
       if i == 1 then bukaPanduan() end
     end)
+    return
+  end
+  -- Panel gestur: tampilkan menu pilihan dengan Rekam di atas
+  if s.panelGestur == "1" then
+    panelUtama(s)
     return
   end
   -- Jaring pengaman: ingatkan rekaman yang belum dirapikan
