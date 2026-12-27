@@ -142,3 +142,11 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 
 ## 3.34 (pengolah dex 20)
 - Ikon dan warna pada pengaturan: tiap baris jadi [ikon kiri][kendali kanan]. Ikon di TextView tersendiri, importantForAccessibility=NO, jadi Jieshuo hanya membaca tulisan kendalinya. Warna per kelompok (section) untuk low vision. ID kendali tak berubah, fokus accordion tetap. Ikon lebar tetap 40dp agar tak terdesak; pewarnaan via Color.parseColor, semua dibungkus pcall.
+
+## 3.35 (pengolah dex 21)
+- Narasi TTS bersih otomatis (mode tutorial). Pengintai fokus di Lua: tiap 300 ms baca service.getRootInActiveWindow():findFocus(FOCUS_ACCESSIBILITY=2) (fallback FOCUS_INPUT=1), ambil getText() atau getContentDescription(), saring teks bantuan Jieshuo ("ucapkan nama kontak/putar/saran") + spasi berlebih, dedup berurutan, lewati paket com.nirenr.talkman kecuali narasiMenu=1.
+- Teks baru -> t.synthesizeToFile ke FOLDER_DATA/narasi{0..4}.wav (mesin/suara/kecepatan mengikuti setelan pemberitahuan; jieshuo -> bawaan). Tunggu ukuran berkas stabil, lalu R.olah.narasiTambahWav(path).
+- Sisi dex (Pengolah.java, VERSI 3.19): Narator. narasiTambahWav parse WAV 16-bit -> downmix mono -> resample linear ke sr (48k) -> FIFO (ArrayDeque, synchronized, flag narAktif). Dicampur di proses(): nar = narAmbil() ditambah ke tiap kanal SESUDAH jalur tunda (tak ikut fade), juga ke monRing (pemantauan). narasiReset saat mulai/berhenti. narasiGain default 1.0. Batas WAV 60 detik.
+- Mulai narasi setelah pemberitahuan mulai rekam selesai; butuh R.olah (pengolah aktif). Jeda/telepon menjeda narasi. Peringatan di pemberitahuan: sarankan earphone.
+- Setelan baru: narasi (mati/hidup), narasiMenu (0/1, centang di Sumber Audio). Skenario baru "tutorialnarasi" (narasi hidup, mic otomatis, kunci halus, aec on). Laporan status fitur menambah bagian NARASI TUTORIAL.
+- Uji: JVM TestNar (WAV 24k -> mix + resample, RMS cocok, senyap di luar narasi). Harness 57/57 (ekspektasi panduan diperbarui ke 20 bagian). Lock round-trip 57/57.

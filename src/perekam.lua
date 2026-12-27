@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.34"
+local VERSI = "3.35"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 20
+local NOMOR_PENGOLAH_MIN = 21
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -225,7 +225,7 @@ local AWAL = {
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
-  skenario = "bebas", latensiRendah = "0", modeSetelan = "lanjutan",
+  skenario = "bebas", narasi = "mati", narasiMenu = "0", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   rapiJelas = "sedang", rapiRatakan = "1", neural = "mati",
@@ -238,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "narasi", "narasiMenu", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -255,8 +255,9 @@ local KUNCI_GAYA = { bising = true, dengung = true, jelas = true, bass = true, t
 local SKENARIO = {
   kajian    = { gaya = "kajian",    mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "sedang", jarakMasuk = "sedang",  air = "mati", suaraOrang = "1" },
   wawancara = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus",  jarakMasuk = "longgar", air = "mati", suaraOrang = "0" },
-  tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0" },
-  nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo" },
+  tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0", narasi = "mati" },
+  tutorialnarasi = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus", jarakMasuk = "sedang", aec = "1", air = "mati", suaraOrang = "0", narasi = "hidup" },
+  nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati" },
 }
 
 -- Ikon (emoji) per kunci/tombol. Ditaruh di TextView tersendiri di kiri, ditandai tak-penting untuk
@@ -266,7 +267,7 @@ local IKON = {
   skenario = "🎬", mik = "🎙️", mikSumber = "🎙️", saluran = "🎧", batas = "📦",
   gaya = "🎵", bass = "🎵", treble = "🎵", jelas = "✨", imbang = "⚖️",
   bising = "🔇", ns = "🔇", aec = "🌀", dengung = "🌊", desis = "🔉", suaraOrang = "🗣️",
-  kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧",
+  kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧", narasi = "📢", narasiMenu = "📋",
   bKalibrasi = "📐", bTempat = "📍",
   jarakMasuk = "📏", duamik = "🎙️",
   penguat = "🔊", agc = "🔊", agc2 = "🔊", ratakan = "📶", fade = "🎚️",
@@ -308,11 +309,12 @@ local PILIHAN = {
     label = { "Mono", "Stereo" } },
   { kunci = "batas", judul = "Berhenti otomatis", nilai = { "0", "30", "60", "120", "180" },
     label = { "Mati", "30 menit", "1 jam", "2 jam", "3 jam" } },
-  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "tutorial", "nasyid" },
+  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "tutorial", "tutorialnarasi", "nasyid" },
     label = { "Bebas, pakai setelan saya sendiri",
       "Kajian di masjid, satu mik, jamaah agak jauh tetap ditutup",
       "Wawancara atau tanya-jawab, suara dekat dan agak jauh sama-sama masuk",
       "Tutorial dengan suara HP: TTS lewat speaker ikut terekam, gema HP tidak dilawan",
+      "Tutorial narasi bersih: bacaan layar direkam sebagai suara TTS bersih, sebaiknya pakai earphone",
       "Nasyid atau musik, stereo, tanpa pengunci" } },
   { kunci = "gaya", judul = "Gaya suara", nilai = { "kajian", "ruangan", "wawancara", "nasyid", "sendiri" },
     label = { "Kajian di masjid", "Ceramah di ruangan kecil", "Wawancara atau rekaman dekat",
@@ -351,6 +353,9 @@ local PILIHAN = {
   { kunci = "air", judul = "Mode air atau kerumunan", nilai = { "mati", "ringan", "sedang", "penuh" },
     label = { "Mati", "Ringan, kurangi bising air atau kerumunan yang terus-menerus",
       "Sedang", "Penuh, paling kuat membuang air atau kerumunan. Suara bisa sedikit tipis, menambah sedikit jeda" } },
+  { kunci = "narasi", judul = "Narasi TTS bersih otomatis", nilai = { "mati", "hidup" },
+    label = { "Mati",
+      "Hidup, bacaan layar Jieshuo direkam sebagai suara TTS bersih. Untuk tutorial, sebaiknya pakai earphone" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -388,6 +393,8 @@ local TAMPILAN = {
   { "judul", "Sumber Audio" },
   { "pilih", "skenario" },
   { "pilih", "mik" }, { "pilih", "mikSumber" }, { "pilih", "saluran" }, { "pilih", "batas" },
+  { "pilih", "narasi" },
+  { "centang", "narasiMenu", "Narasikan juga menu Jieshuo sendiri, bukan hanya isi aplikasi" },
   { "tombol", "bCobaMik", "Coba mikrofon, rekam 5 detik lalu putar ulang" },
 
   { "judul", "Karakter Suara" },
@@ -1834,6 +1841,109 @@ local function siapkan(R, s, modeTes)
   end)
 end
 
+-- =====================================================
+-- NARASI TTS BERSIH OTOMATIS
+-- Membaca teks item yang sedang difokus Jieshuo, mengubahnya jadi
+-- suara TTS bersih (synthesizeToFile), lalu dicampur ke rekaman oleh
+-- pengolah (R.olah.narasiTambahWav) tanpa lewat speaker.
+-- =====================================================
+local FOCUS_ACCESSIBILITY = 2
+
+-- Teks item yang sedang difokus Jieshuo, atau nil.
+local function narasiAmbilTeks(R)
+  local hasil
+  pcall(function()
+    local root = service.getRootInActiveWindow()
+    if root == nil then return end
+    local fn = root.findFocus(FOCUS_ACCESSIBILITY)
+    if fn == nil then fn = root.findFocus(1) end
+    if fn == nil then return end
+    local paket = fn.getPackageName()
+    paket = paket and tostring(paket) or ""
+    -- Lewati menu Jieshuo sendiri kecuali diizinkan
+    if paket == "com.nirenr.talkman" and not (R and R.narasiMenu) then return end
+    local tk = fn.getText()
+    local dk = fn.getContentDescription()
+    tk = tk and tostring(tk) or ""
+    dk = dk and tostring(dk) or ""
+    hasil = (tk ~= "" and tk) or (dk ~= "" and dk) or nil
+  end)
+  return hasil
+end
+
+-- Rapikan teks: buang spasi berlebih dan teks bantuan gerakan Jieshuo.
+local function narasiBersih(teks)
+  if not teks then return nil end
+  teks = tostring(teks):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  if teks == "" then return nil end
+  if teks:find("ucapkan nama kontak", 1, true) or teks:find("ucapkan putar", 1, true)
+    or teks:find("ucapkan saran", 1, true) then return nil end
+  if #teks > 200 then teks = teks:sub(1, 200) end
+  return teks
+end
+
+-- Ubah teks jadi WAV bersih lalu serahkan ke pengolah untuk dicampur.
+local function narasiUcap(R, teks)
+  if not (REK.R == R and R.hidup and R.olah and R.narasi) then return end
+  local s = R.s
+  local mesin = s.ttsMesin
+  if mesin == "jieshuo" then mesin = "bawaan" end
+  local okT, t, siap = pcall(ambilTTS, mesin)
+  if not okT or not siap then return end
+  pcall(function()
+    t.setSpeechRate((tonumber(s.ttsCepat) or 1) + 0.0)
+    t.setPitch((tonumber(s.ttsNada) or 1) + 0.0)
+    if s.ttsSuara and s.ttsSuara ~= "otomatis" then
+      local v = cariSuara(t, mesin, s.ttsSuara)
+      if v then t.setVoice(v) else t.setLanguage(Locale("id", "ID")) end
+    else
+      t.setLanguage(Locale("id", "ID"))
+    end
+  end)
+  REK.narasiNomor = (REK.narasiNomor or 0) + 1
+  local idn = REK.narasiNomor
+  local path = FOLDER_DATA .. "/narasi" .. (idn % 5) .. ".wav"
+  pcall(function() File(path).delete() end)
+  local Bundle = luajava.bindClass("android.os.Bundle")
+  local b = Bundle()
+  local okS = pcall(function() t.synthesizeToFile(teks, b, File(path), "narasi" .. idn) end)
+  if not okS then return end
+  -- Tunggu berkas selesai ditulis (ukuran berhenti bertambah), lalu serahkan.
+  local coba, ukuranLalu = 0, -1
+  local function cek()
+    if not (REK.R == R and R.hidup and R.narasi) then return end
+    local f = File(path)
+    local ada = f.exists()
+    local uk = ada and (tonumber(tostring(f.length())) or 0) or 0
+    if ada and uk > 44 and uk == ukuranLalu then
+      pcall(function() R.olah.narasiTambahWav(path) end)
+      return
+    end
+    ukuranLalu = uk
+    coba = coba + 1
+    if coba < 50 then nanti(80, cek)
+    elseif ada and uk > 44 then pcall(function() R.olah.narasiTambahWav(path) end) end
+  end
+  nanti(150, cek)
+end
+
+-- Gelung pengintai: tiap 300 ms, kalau fokus pindah ke teks baru, narasikan.
+local function jalankanNarasi(R)
+  R.narasiTerakhir = nil
+  local function putar()
+    if REK.R ~= R or not R.hidup or not R.narasi then return end
+    if not (R.jeda or R.jedaTelepon) then
+      local teks = narasiBersih(narasiAmbilTeks(R))
+      if teks and teks ~= R.narasiTerakhir then
+        R.narasiTerakhir = teks
+        pcall(narasiUcap, R, teks)
+      end
+    end
+    nanti(300, putar)
+  end
+  nanti(400, putar)
+end
+
 mulaiRekam = function(s, modeTes)
   if REK.aktif then return end
   aturGetar(s)
@@ -1886,6 +1996,7 @@ mulaiRekam = function(s, modeTes)
   if R.infoOlah then teks = teks .. ". " .. R.infoOlah end
   if R.infoMentah then teks = teks .. ". " .. R.infoMentah end
   if R.infoKunci then teks = teks .. ". " .. R.infoKunci end
+  if s.narasi == "hidup" then teks = teks .. ". Narasi bersih menyala, sebaiknya pakai earphone" end
   if R.dengarVol then
     local j = jenisEarphone(R.am)
     teks = teks .. (j and (", dengar langsung lewat earphone " .. j) or ". Dengar langsung menunggu earphone")
@@ -1905,6 +2016,17 @@ mulaiRekam = function(s, modeTes)
         getar()
         R.buangSampaiMs = System.currentTimeMillis() + 500
         catatLog("Suara mulai disimpan setelah pemberitahuan selesai")
+        if s.narasi == "hidup" then
+          if R.olah then
+            R.narasi = true
+            R.narasiMenu = (s.narasiMenu == "1")
+            pcall(function() R.olah.narasiReset() end)
+            jalankanNarasi(R)
+            catatLog("Narasi TTS bersih otomatis dimulai" .. (R.narasiMenu and " (menu Jieshuo ikut)" or ""))
+          else
+            catatLog("Narasi bersih diminta tapi pengolah suara tidak aktif, narasi dilewati")
+          end
+        end
       end
     end)
   end)
@@ -3538,6 +3660,12 @@ local function laporanStatusFitur(s)
     t("Mode air atau kerumunan: pengolah masih nomor " .. nomorDex .. ", butuh nomor 18")
   else
     t("Mode air atau kerumunan: " .. tandai(s.air and s.air ~= "mati", true))
+  end
+
+  t("== NARASI TUTORIAL ==")
+  t("Narasi TTS bersih otomatis (baca layar): " .. tandai(s.narasi == "hidup", true))
+  if s.narasi == "hidup" then
+    t("Narasikan juga menu Jieshuo: " .. (s.narasiMenu == "1" and "ya" or "tidak"))
   end
 
   t("== PEMANTAUAN (dengar langsung) ==")
