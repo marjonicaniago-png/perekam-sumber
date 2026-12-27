@@ -157,3 +157,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Penyerahan WAV lebih gesit: mulai cek 60 ms, interval 50 ms (dulu 150/80). Pengintai fokus 300->180 ms.
 - Statistik diagnostik di dex: narMasuk, narDipotong, narMaxAntre (+ getter narasiStatMasuk/Dipotong/MaxAntre, nol saat narasiReset). Lua ukur jeda sintesis (t0 di narasiUcap -> R.narasiLatSum/N). Di akhir rekaman: log "Narasi: N kalimat dicampur, rata-rata jeda buat suara X detik, antrean terpanjang M, dipotong K".
 - Uji: JVM TestNar2 (masuk=3, maxAntre=3, potong buang antrean -> senyap, narasi baru tetap bunyi). Harness 57/57. Lock round-trip 57/57.
+
+## 3.37 (pengolah tetap dex 22, perubahan Lua saja)
+- Narasi jadi seperti pembaca layar: membaca yang disentuh/disorot utuh, di jendela mana pun.
+- narasiAmbilTeks: cari node bersorot aksesibilitas di jendela aktif dulu; kalau nil, pindai service.getWindows() (popup/menu/overlay). Hanya satu node punya a11y-focus global, jadi scan jendela hanya jalan saat fokus di luar jendela aktif.
+- susunTeksNode: kumpulkan label dari node + seluruh anaknya (maks kedalaman 5, maks 24 anak/level), supaya nama kontak/grup WhatsApp ikut terbaca, bukan cuma "Foto profil". labelFotoSaja menyaring label foto (awalan foto/gambar/photo/image/avatar + "profile photo/picture") kalau ada teks lain. Buang pengulangan berurutan.
+- Uji logika susun: testnode.lua (baris WhatsApp -> "nama, pesan, jam"; grup -> nama tanpa "Foto grup"; tombol utuh; cuma-foto tetap tampil). Harness 57/57, lock 57/57.

@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.36"
+local VERSI = "3.37"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -1853,24 +1853,84 @@ end
 -- =====================================================
 local FOCUS_ACCESSIBILITY = 2
 
--- Teks item yang sedang difokus Jieshuo, atau nil.
+-- Label langsung sebuah node (teks dulu, lalu keterangan).
+local function labelNode(n)
+  local t = n.getText()
+  if t then t = tostring(t) else t = "" end
+  if t ~= "" then return t end
+  local d = n.getContentDescription()
+  if d then d = tostring(d) else d = "" end
+  return d
+end
+
+-- Apakah label itu cuma soal foto/gambar (supaya tak menenggelamkan nama).
+local function labelFotoSaja(s)
+  local b = s:lower()
+  if b:find("profile photo", 1, true) or b:find("profile picture", 1, true) then return true end
+  if b:find("^foto") or b:find("^gambar") or b:find("^photo") or b:find("^image") or b:find("^avatar") then return true end
+  return false
+end
+
+-- Susun isi lengkap item yang disorot dari seluruh anak-anaknya,
+-- seperti pembaca layar membacakan satu baris utuh.
+local function susunTeksNode(fn)
+  local potongan = {}
+  local function jelajah(n, lvl)
+    if n == nil or lvl > 5 then return end
+    local s = labelNode(n)
+    if s ~= "" then potongan[#potongan + 1] = s end
+    local cc = tonumber(tostring(n.getChildCount())) or 0
+    if cc > 24 then cc = 24 end
+    for i = 0, cc - 1 do
+      local ok, anak = pcall(function() return n.getChild(i) end)
+      if ok then jelajah(anak, lvl + 1) end
+    end
+  end
+  pcall(function() jelajah(fn, 0) end)
+  if #potongan == 0 then return nil end
+  -- Kalau ada beberapa bagian, buang label foto murni supaya nama menonjol.
+  if #potongan > 1 then
+    local saring = {}
+    for _, s in ipairs(potongan) do if not labelFotoSaja(s) then saring[#saring + 1] = s end end
+    if #saring > 0 then potongan = saring end
+  end
+  -- Buang pengulangan berurutan.
+  local rapi = {}
+  for _, s in ipairs(potongan) do if s ~= rapi[#rapi] then rapi[#rapi + 1] = s end end
+  return table.concat(rapi, ", ")
+end
+
+-- Teks item yang sedang disorot Jieshuo, dari jendela mana pun (termasuk
+-- popup/menu melayang), disusun utuh. Atau nil.
 local function narasiAmbilTeks(R)
   local hasil
   pcall(function()
+    local fn = nil
+    -- 1) jendela aktif lebih dulu (kasus paling umum, paling murah)
     local root = service.getRootInActiveWindow()
-    if root == nil then return end
-    local fn = root.findFocus(FOCUS_ACCESSIBILITY)
-    if fn == nil then fn = root.findFocus(1) end
+    if root ~= nil then fn = root.findFocus(FOCUS_ACCESSIBILITY) end
+    -- 2) kalau sorotan ada di jendela lain (popup, menu, lapisan melayang)
+    if fn == nil then
+      local ws = service.getWindows()
+      if ws ~= nil then
+        local n = tonumber(tostring(ws.size())) or 0
+        for i = 0, n - 1 do
+          local ok, f = pcall(function()
+            local w = ws.get(i)
+            local r = w and w.getRoot()
+            return r and r.findFocus(FOCUS_ACCESSIBILITY)
+          end)
+          if ok and f ~= nil then fn = f; break end
+        end
+      end
+    end
+    if fn == nil and root ~= nil then fn = root.findFocus(1) end
     if fn == nil then return end
     local paket = fn.getPackageName()
     paket = paket and tostring(paket) or ""
     -- Lewati menu Jieshuo sendiri kecuali diizinkan
     if paket == "com.nirenr.talkman" and not (R and R.narasiMenu) then return end
-    local tk = fn.getText()
-    local dk = fn.getContentDescription()
-    tk = tk and tostring(tk) or ""
-    dk = dk and tostring(dk) or ""
-    hasil = (tk ~= "" and tk) or (dk ~= "" and dk) or nil
+    hasil = susunTeksNode(fn)
   end)
   return hasil
 end
