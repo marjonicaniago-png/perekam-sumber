@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.35"
+local VERSI = "3.36"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 21
+local NOMOR_PENGOLAH_MIN = 22
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -225,7 +225,7 @@ local AWAL = {
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
-  skenario = "bebas", narasi = "mati", narasiMenu = "0", latensiRendah = "0", modeSetelan = "lanjutan",
+  skenario = "bebas", narasi = "mati", narasiMenu = "0", narasiGaya = "potong", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
   rapiJelas = "sedang", rapiRatakan = "1", neural = "mati",
@@ -238,7 +238,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "narasi", "narasiMenu", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -267,7 +267,7 @@ local IKON = {
   skenario = "🎬", mik = "🎙️", mikSumber = "🎙️", saluran = "🎧", batas = "📦",
   gaya = "🎵", bass = "🎵", treble = "🎵", jelas = "✨", imbang = "⚖️",
   bising = "🔇", ns = "🔇", aec = "🌀", dengung = "🌊", desis = "🔉", suaraOrang = "🗣️",
-  kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧", narasi = "📢", narasiMenu = "📋",
+  kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧", narasi = "📢", narasiMenu = "📋", narasiGaya = "✂️",
   bKalibrasi = "📐", bTempat = "📍",
   jarakMasuk = "📏", duamik = "🎙️",
   penguat = "🔊", agc = "🔊", agc2 = "🔊", ratakan = "📶", fade = "🎚️",
@@ -356,6 +356,9 @@ local PILIHAN = {
   { kunci = "narasi", judul = "Narasi TTS bersih otomatis", nilai = { "mati", "hidup" },
     label = { "Mati",
       "Hidup, bacaan layar Jieshuo direkam sebagai suara TTS bersih. Untuk tutorial, sebaiknya pakai earphone" } },
+  { kunci = "narasiGaya", judul = "Gaya narasi", nilai = { "potong", "antre" },
+    label = { "Potong, ikuti fokus terkini, paling responsif",
+      "Antre, bacakan semua berurutan sampai habis" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -394,6 +397,7 @@ local TAMPILAN = {
   { "pilih", "skenario" },
   { "pilih", "mik" }, { "pilih", "mikSumber" }, { "pilih", "saluran" }, { "pilih", "batas" },
   { "pilih", "narasi" },
+  { "pilih", "narasiGaya" },
   { "centang", "narasiMenu", "Narasikan juga menu Jieshuo sendiri, bukan hanya isi aplikasi" },
   { "tombol", "bCobaMik", "Coba mikrofon, rekam 5 detik lalu putar ulang" },
 
@@ -1906,42 +1910,53 @@ local function narasiUcap(R, teks)
   pcall(function() File(path).delete() end)
   local Bundle = luajava.bindClass("android.os.Bundle")
   local b = Bundle()
+  local t0 = System.currentTimeMillis()
   local okS = pcall(function() t.synthesizeToFile(teks, b, File(path), "narasi" .. idn) end)
   if not okS then return end
   -- Tunggu berkas selesai ditulis (ukuran berhenti bertambah), lalu serahkan.
+  -- Pemeriksaan lebih gesit supaya narasi cepat muncul.
   local coba, ukuranLalu = 0, -1
+  local function serahkan()
+    pcall(function() R.olah.narasiTambahWav(path) end)
+    R.narasiLatSum = (R.narasiLatSum or 0) + (System.currentTimeMillis() - t0)
+    R.narasiLatN = (R.narasiLatN or 0) + 1
+  end
   local function cek()
     if not (REK.R == R and R.hidup and R.narasi) then return end
     local f = File(path)
     local ada = f.exists()
     local uk = ada and (tonumber(tostring(f.length())) or 0) or 0
     if ada and uk > 44 and uk == ukuranLalu then
-      pcall(function() R.olah.narasiTambahWav(path) end)
-      return
+      serahkan(); return
     end
     ukuranLalu = uk
     coba = coba + 1
-    if coba < 50 then nanti(80, cek)
-    elseif ada and uk > 44 then pcall(function() R.olah.narasiTambahWav(path) end) end
+    if coba < 70 then nanti(50, cek)
+    elseif ada and uk > 44 then serahkan() end
   end
-  nanti(150, cek)
+  nanti(60, cek)
 end
 
--- Gelung pengintai: tiap 300 ms, kalau fokus pindah ke teks baru, narasikan.
+-- Gelung pengintai: tiap 180 ms, kalau fokus pindah ke teks baru, narasikan.
+-- Mode potong: begitu fokus pindah, antrean lama dibuang dulu supaya narasi
+-- selalu mengikuti posisi terkini dan tidak tertinggal.
 local function jalankanNarasi(R)
   R.narasiTerakhir = nil
+  R.narasiLatSum = 0
+  R.narasiLatN = 0
   local function putar()
     if REK.R ~= R or not R.hidup or not R.narasi then return end
     if not (R.jeda or R.jedaTelepon) then
       local teks = narasiBersih(narasiAmbilTeks(R))
       if teks and teks ~= R.narasiTerakhir then
         R.narasiTerakhir = teks
+        if R.narasiGaya == "potong" then pcall(function() R.olah.narasiKosong() end) end
         pcall(narasiUcap, R, teks)
       end
     end
-    nanti(300, putar)
+    nanti(180, putar)
   end
-  nanti(400, putar)
+  nanti(250, putar)
 end
 
 mulaiRekam = function(s, modeTes)
@@ -2020,6 +2035,7 @@ mulaiRekam = function(s, modeTes)
           if R.olah then
             R.narasi = true
             R.narasiMenu = (s.narasiMenu == "1")
+            R.narasiGaya = s.narasiGaya or "potong"
             pcall(function() R.olah.narasiReset() end)
             jalankanNarasi(R)
             catatLog("Narasi TTS bersih otomatis dimulai" .. (R.narasiMenu and " (menu Jieshuo ikut)" or ""))
@@ -2100,6 +2116,16 @@ local function selesaiAkhir(R)
         R.olah.stat("beban_ms") / d, -R.olah.stat("bising_db"), R.olah.stat("tutup_persen"))
     end
     catatLog(t)
+    if R.narasi and R.olah then
+      pcall(function()
+        local masuk = R.olah.narasiStatMasuk()
+        local dipotong = R.olah.narasiStatDipotong()
+        local maxa = R.olah.narasiStatMaxAntre()
+        local lat = (R.narasiLatN and R.narasiLatN > 0) and (R.narasiLatSum / R.narasiLatN / 1000) or 0
+        catatLog(string.format("Narasi: %d kalimat dicampur, rata-rata jeda buat suara %.2f detik, antrean terpanjang %d, dipotong %d",
+          masuk, lat, maxa, dipotong))
+      end)
+    end
     if R.olah then
       pcall(function()
         local n = R.olah.stat("profil_n")

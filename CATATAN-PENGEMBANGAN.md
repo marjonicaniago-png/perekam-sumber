@@ -150,3 +150,10 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Mulai narasi setelah pemberitahuan mulai rekam selesai; butuh R.olah (pengolah aktif). Jeda/telepon menjeda narasi. Peringatan di pemberitahuan: sarankan earphone.
 - Setelan baru: narasi (mati/hidup), narasiMenu (0/1, centang di Sumber Audio). Skenario baru "tutorialnarasi" (narasi hidup, mic otomatis, kunci halus, aec on). Laporan status fitur menambah bagian NARASI TUTORIAL.
 - Uji: JVM TestNar (WAV 24k -> mix + resample, RMS cocok, senyap di luar narasi). Harness 57/57 (ekspektasi panduan diperbarui ke 20 bagian). Lock round-trip 57/57.
+
+## 3.36 (pengolah dex 22)
+- Narasi lebih responsif. Masalah sebelumnya: antrean narasi menumpuk dan diputar sampai habis, jadi tertinggal saat fokus pindah cepat.
+- Mode potong (default): tiap teks fokus baru, Lua panggil R.olah.narasiKosong() lebih dulu -> antrean + yang sedang diputar dibuang, lalu kalimat terkini disintesis. Narasi selalu ikut posisi sekarang. Setelan narasiGaya: potong / antre.
+- Penyerahan WAV lebih gesit: mulai cek 60 ms, interval 50 ms (dulu 150/80). Pengintai fokus 300->180 ms.
+- Statistik diagnostik di dex: narMasuk, narDipotong, narMaxAntre (+ getter narasiStatMasuk/Dipotong/MaxAntre, nol saat narasiReset). Lua ukur jeda sintesis (t0 di narasiUcap -> R.narasiLatSum/N). Di akhir rekaman: log "Narasi: N kalimat dicampur, rata-rata jeda buat suara X detik, antrean terpanjang M, dipotong K".
+- Uji: JVM TestNar2 (masuk=3, maxAntre=3, potong buang antrean -> senyap, narasi baru tetap bunyi). Harness 57/57. Lock round-trip 57/57.
