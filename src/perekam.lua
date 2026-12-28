@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.37"
+local VERSI = "3.38"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 22
+local NOMOR_PENGOLAH_MIN = 23
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -225,6 +225,8 @@ local AWAL = {
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
+  -- Efek suara cantik (untuk nasyid/vokal; mati/ringan/sedang/kuat)
+  eqVok = "mati", kompVok = "mati", hangat = "mati", chorus = "mati", gaung = "mati", gema = "mati", lebar = "mati",
   skenario = "bebas", narasi = "mati", narasiMenu = "0", narasiGaya = "potong", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
@@ -238,7 +240,9 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "peringatan", "telepon", "bagikan", "suara", "bacakan", "pengingat", "nama",
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
-  "jarakMasuk", "suaraOrang", "neuralRekam", "air", "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
+  "jarakMasuk", "suaraOrang", "neuralRekam", "air",
+  "eqVok", "kompVok", "hangat", "chorus", "gaung", "gema", "lebar",
+  "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
@@ -258,6 +262,8 @@ local SKENARIO = {
   tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0", narasi = "mati" },
   tutorialnarasi = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus", jarakMasuk = "sedang", aec = "1", air = "mati", suaraOrang = "0", narasi = "hidup" },
   nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati" },
+  nasyidmerdu = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", neuralRekam = "mati", saluran = "stereo", narasi = "mati",
+    eqVok = "ringan", kompVok = "ringan", hangat = "ringan", chorus = "ringan", gaung = "ringan", gema = "mati", lebar = "ringan" },
 }
 
 -- Ikon (emoji) per kunci/tombol. Ditaruh di TextView tersendiri di kiri, ditandai tak-penting untuk
@@ -268,6 +274,7 @@ local IKON = {
   gaya = "🎵", bass = "🎵", treble = "🎵", jelas = "✨", imbang = "⚖️",
   bising = "🔇", ns = "🔇", aec = "🌀", dengung = "🌊", desis = "🔉", suaraOrang = "🗣️",
   kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧", narasi = "📢", narasiMenu = "📋", narasiGaya = "✂️",
+  eqVok = "🎚️", kompVok = "📏", hangat = "🔥", chorus = "👥", gaung = "🏛️", gema = "🔊", lebar = "↔️",
   bKalibrasi = "📐", bTempat = "📍",
   jarakMasuk = "📏", duamik = "🎙️",
   penguat = "🔊", agc = "🔊", agc2 = "🔊", ratakan = "📶", fade = "🎚️",
@@ -309,13 +316,14 @@ local PILIHAN = {
     label = { "Mono", "Stereo" } },
   { kunci = "batas", judul = "Berhenti otomatis", nilai = { "0", "30", "60", "120", "180" },
     label = { "Mati", "30 menit", "1 jam", "2 jam", "3 jam" } },
-  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "tutorial", "tutorialnarasi", "nasyid" },
+  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "tutorial", "tutorialnarasi", "nasyid", "nasyidmerdu" },
     label = { "Bebas, pakai setelan saya sendiri",
       "Kajian di masjid, satu mik, jamaah agak jauh tetap ditutup",
       "Wawancara atau tanya-jawab, suara dekat dan agak jauh sama-sama masuk",
       "Tutorial dengan suara HP: TTS lewat speaker ikut terekam, gema HP tidak dilawan",
       "Tutorial narasi bersih: bacaan layar direkam sebagai suara TTS bersih, sebaiknya pakai earphone",
-      "Nasyid atau musik, stereo, tanpa pengunci" } },
+      "Nasyid atau musik, stereo, tanpa pengunci",
+      "Nasyid merdu: stereo plus efek cantik lembut (gaung, chorus, equalizer, kehangatan, kompresor, pelebar)" } },
   { kunci = "gaya", judul = "Gaya suara", nilai = { "kajian", "ruangan", "wawancara", "nasyid", "sendiri" },
     label = { "Kajian di masjid", "Ceramah di ruangan kecil", "Wawancara atau rekaman dekat",
       "Nasyid atau musik, sebaiknya stereo", "Atur sendiri" } },
@@ -359,6 +367,20 @@ local PILIHAN = {
   { kunci = "narasiGaya", judul = "Gaya narasi", nilai = { "potong", "antre" },
     label = { "Potong, ikuti fokus terkini, paling responsif",
       "Antre, bacakan semua berurutan sampai habis" } },
+  { kunci = "eqVok", judul = "Equalizer vokal, kejernihan", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, suara lebih bening dan hadir" } },
+  { kunci = "kompVok", judul = "Kompresor vokal, ratakan seperti studio", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, suara keras dan pelan dibuat rata dan nempel" } },
+  { kunci = "hangat", judul = "Kehangatan suara", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, suara terasa hangat dan penuh" } },
+  { kunci = "chorus", judul = "Chorus, menggandakan suara", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, suara jadi tebal dan merdu seperti berlapis" } },
+  { kunci = "gaung", judul = "Gaung atau reverb, kesan ruang", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, ekor suara panjang seperti di ruangan besar" } },
+  { kunci = "gema", judul = "Gema atau echo, pantulan", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, suara memantul berulang" } },
+  { kunci = "lebar", judul = "Pelebar stereo, khusus rekaman stereo", nilai = { "mati", "ringan", "sedang", "kuat" },
+    label = { "Mati", "Ringan", "Sedang", "Kuat, suasana terasa lebih lebar dan megah" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -425,6 +447,10 @@ local TAMPILAN = {
   { "centang", "agc2", "Perata volume otomatis AGC V2 saat merekam, menyeimbangkan suara pelan dan keras. Belum tentu didukung HP" },
   { "centang", "ratakan", "Penyamaan volume, supaya suara tidak pecah" },
   { "centang", "fade", "Fade masuk dan keluar" },
+
+  { "judul", "Efek Suara Cantik" },
+  { "pilih", "eqVok" }, { "pilih", "kompVok" }, { "pilih", "hangat" },
+  { "pilih", "chorus" }, { "pilih", "gaung" }, { "pilih", "gema" }, { "pilih", "lebar" },
 
   { "judul", "Perekaman" },
   { "pilih", "format" }, { "pilih", "kualitas" },
@@ -820,6 +846,15 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("suaraorang", s.suaraOrang == "1" and 1 or 0)
   atur("neuralrekam", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.neuralRekam] or 0)
   atur("air", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.air] or 0)
+  -- Efek suara cantik (mati/ringan/sedang/kuat -> 0/1/2/3)
+  local function tingkat(v) return ({ mati = 0, ringan = 1, sedang = 2, kuat = 3 })[v] or 0 end
+  atur("eqvok", tingkat(s.eqVok))
+  atur("kompvok", tingkat(s.kompVok))
+  atur("hangat", tingkat(s.hangat))
+  atur("chorus", tingkat(s.chorus))
+  atur("gaung", tingkat(s.gaung))
+  atur("gema", tingkat(s.gema))
+  atur("lebar", tingkat(s.lebar))
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
   p.siapkan()
@@ -3746,6 +3781,17 @@ local function laporanStatusFitur(s)
     t("Mode air atau kerumunan: pengolah masih nomor " .. nomorDex .. ", butuh nomor 18")
   else
     t("Mode air atau kerumunan: " .. tandai(s.air and s.air ~= "mati", true))
+  end
+
+  t("== EFEK SUARA CANTIK ==")
+  do
+    local adaEfek = false
+    for _, ef in ipairs({ { "eqVok", "Equalizer vokal" }, { "kompVok", "Kompresor vokal" }, { "hangat", "Kehangatan" },
+      { "chorus", "Chorus" }, { "gaung", "Gaung atau reverb" }, { "gema", "Gema atau echo" }, { "lebar", "Pelebar stereo" } }) do
+      local v = s[ef[1]] or "mati"
+      if v ~= "mati" then adaEfek = true; t(ef[2] .. ": " .. v) end
+    end
+    if not adaEfek then t("Semua efek cantik: mati") end
   end
 
   t("== NARASI TUTORIAL ==")

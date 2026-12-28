@@ -163,3 +163,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - narasiAmbilTeks: cari node bersorot aksesibilitas di jendela aktif dulu; kalau nil, pindai service.getWindows() (popup/menu/overlay). Hanya satu node punya a11y-focus global, jadi scan jendela hanya jalan saat fokus di luar jendela aktif.
 - susunTeksNode: kumpulkan label dari node + seluruh anaknya (maks kedalaman 5, maks 24 anak/level), supaya nama kontak/grup WhatsApp ikut terbaca, bukan cuma "Foto profil". labelFotoSaja menyaring label foto (awalan foto/gambar/photo/image/avatar + "profile photo/picture") kalau ada teks lain. Buang pengulangan berurutan.
 - Uji logika susun: testnode.lua (baris WhatsApp -> "nama, pesan, jam"; grup -> nama tanpa "Foto grup"; tombol utuh; cuma-foto tetap tampil). Harness 57/57, lock 57/57.
+
+## 3.38 (pengolah dex 23)
+- Tujuh efek suara cantik (untuk nasyid/vokal), semua default mati, level mati/ringan/sedang/kuat.
+- Dex (Pengolah.java 3.21): kelas Cantik + BqVok (biquad, nama dibedakan dari Biquad lama), Comb & Allpass (Freeverb). Rantai: EQ vokal (HP 85Hz + peak 3.5kHz + highshelf 9kHz) -> kompresor (deteksi gabungan, atт5ms/rel150ms) -> kehangatan (tanh ternormalisasi) -> chorus (2 LFO, delay ~22ms) -> gaung (4 comb+2 allpass, feedback 0.76-0.86) -> gema (delay 120-250ms, feedback) -> pelebar stereo (mid/side). Dipanggil cantikFx.proses(y,ch) sesudah penguat, sebelum limiter; dibuat di siapkan() kalau ada yang menyala.
+- Lua: setelan eqVok/kompVok/hangat/chorus/gaung/gema/lebar, seksi "Efek Suara Cantik" (Lanjutan), skenario "nasyidmerdu" (semua efek ringan + stereo), atur() di buatPengolah (mati/ringan/sedang/kuat->0-3), laporan status "EFEK SUARA CANTIK".
+- Uji JVM TestFx: tiap efek lvl2 menghasilkan sinyal berhingga <33000, tak NaN, tak nol; pelebar stereo ok; ekor reverb meluruh ke senyap (stabil, tanpa runaway). Harness 57/57, lock 57/57.
