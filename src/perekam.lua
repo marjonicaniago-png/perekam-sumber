@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.39"
+local VERSI = "3.40"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 24
+local NOMOR_PENGOLAH_MIN = 25
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -225,8 +225,8 @@ local AWAL = {
   kunci = "otomatis", duamik = "0", perbarui = "1", kunciDb = "-42", dengar = "mati",
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
-  -- Efek suara cantik (untuk nasyid/vokal; mati/ringan/sedang/kuat)
-  eqVok = "mati", kompVok = "mati", hangat = "mati", chorus = "mati", gaung = "mati", gema = "mati", lebar = "mati",
+  -- Efek suara cantik (untuk nasyid/vokal; nilai 0-100 persen, diatur dengan slider)
+  eqVok = "0", kompVok = "0", hangat = "0", chorus = "0", gaung = "0", gema = "0", lebar = "0", langkahSlider = "2",
   skenario = "bebas", narasi = "mati", narasiMenu = "0", narasiGaya = "potong", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
@@ -241,7 +241,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
   "jarakMasuk", "suaraOrang", "neuralRekam", "air",
-  "eqVok", "kompVok", "hangat", "chorus", "gaung", "gema", "lebar",
+  "eqVok", "kompVok", "hangat", "chorus", "gaung", "gema", "lebar", "langkahSlider",
   "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
@@ -263,7 +263,7 @@ local SKENARIO = {
   tutorialnarasi = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus", jarakMasuk = "sedang", aec = "1", air = "mati", suaraOrang = "0", narasi = "hidup" },
   nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati" },
   nasyidmerdu = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", neuralRekam = "mati", saluran = "stereo", narasi = "mati",
-    eqVok = "ringan", kompVok = "ringan", hangat = "ringan", chorus = "ringan", gaung = "ringan", gema = "mati", lebar = "ringan" },
+    eqVok = "30", kompVok = "30", hangat = "25", chorus = "35", gaung = "40", gema = "0", lebar = "40" },
 }
 
 -- Ikon (emoji) per kunci/tombol. Ditaruh di TextView tersendiri di kiri, ditandai tak-penting untuk
@@ -367,20 +367,8 @@ local PILIHAN = {
   { kunci = "narasiGaya", judul = "Gaya narasi", nilai = { "potong", "antre" },
     label = { "Potong, ikuti fokus terkini, paling responsif",
       "Antre, bacakan semua berurutan sampai habis" } },
-  { kunci = "eqVok", judul = "Equalizer vokal, kejernihan", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, suara lebih bening dan hadir" } },
-  { kunci = "kompVok", judul = "Kompresor vokal, ratakan seperti studio", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, suara keras dan pelan dibuat rata dan nempel" } },
-  { kunci = "hangat", judul = "Kehangatan suara", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, suara terasa hangat dan penuh" } },
-  { kunci = "chorus", judul = "Chorus, menggandakan suara", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, suara jadi tebal dan merdu seperti berlapis" } },
-  { kunci = "gaung", judul = "Gaung atau reverb, kesan ruang", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, ekor suara panjang seperti di ruangan besar" } },
-  { kunci = "gema", judul = "Gema atau echo, pantulan", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, suara memantul berulang" } },
-  { kunci = "lebar", judul = "Pelebar stereo, khusus rekaman stereo", nilai = { "mati", "ringan", "sedang", "kuat" },
-    label = { "Mati", "Ringan", "Sedang", "Kuat, suasana terasa lebih lebar dan megah" } },
+  { kunci = "langkahSlider", judul = "Langkah slider efek", nilai = { "1", "2", "5", "10" },
+    label = { "1 persen, paling halus", "2 persen", "5 persen", "10 persen, paling cepat" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
     label = { "Mati", "Pelan", "Sedang", "Keras" } },
   { kunci = "jedaDengar", judul = "Jeda dengar langsung",
@@ -449,8 +437,14 @@ local TAMPILAN = {
   { "centang", "fade", "Fade masuk dan keluar" },
 
   { "judul", "Efek Suara Cantik" },
-  { "pilih", "eqVok" }, { "pilih", "kompVok" }, { "pilih", "hangat" },
-  { "pilih", "chorus" }, { "pilih", "gaung" }, { "pilih", "gema" }, { "pilih", "lebar" },
+  { "pilih", "langkahSlider" },
+  { "slider", "eqVok", "Equalizer vokal, kejernihan" },
+  { "slider", "kompVok", "Kompresor vokal, ratakan seperti studio" },
+  { "slider", "hangat", "Kehangatan suara" },
+  { "slider", "chorus", "Chorus, menggandakan suara" },
+  { "slider", "gaung", "Gaung atau reverb, kesan ruang" },
+  { "slider", "gema", "Gema atau echo, pantulan" },
+  { "slider", "lebar", "Pelebar stereo, khusus rekaman stereo" },
 
   { "judul", "Perekaman" },
   { "pilih", "format" }, { "pilih", "kualitas" },
@@ -846,15 +840,9 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("suaraorang", s.suaraOrang == "1" and 1 or 0)
   atur("neuralrekam", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.neuralRekam] or 0)
   atur("air", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.air] or 0)
-  -- Efek suara cantik (mati/ringan/sedang/kuat -> 0/1/2/3)
-  local function tingkat(v) return ({ mati = 0, ringan = 1, sedang = 2, kuat = 3 })[v] or 0 end
-  atur("eqvok", tingkat(s.eqVok))
-  atur("kompvok", tingkat(s.kompVok))
-  atur("hangat", tingkat(s.hangat))
-  atur("chorus", tingkat(s.chorus))
-  atur("gaung", tingkat(s.gaung))
-  atur("gema", tingkat(s.gema))
-  atur("lebar", tingkat(s.lebar))
+  -- Efek suara cantik (nilai 0-100 persen langsung)
+  atur("eqvok", s.eqVok); atur("kompvok", s.kompVok); atur("hangat", s.hangat)
+  atur("chorus", s.chorus); atur("gaung", s.gaung); atur("gema", s.gema); atur("lebar", s.lebar)
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
   p.siapkan()
@@ -2166,7 +2154,7 @@ mulaiRekam = function(s, modeTes)
         local ef = {}
         for _, e in ipairs({ { "eqVok", "eq-vokal" }, { "kompVok", "kompresor" }, { "hangat", "kehangatan" },
           { "chorus", "chorus" }, { "gaung", "gaung" }, { "gema", "gema" }, { "lebar", "pelebar" } }) do
-          local v = s[e[1]] or "mati"; if v ~= "mati" then ef[#ef + 1] = e[2] .. " " .. v end
+          local v = s[e[1]] or "0"; if (tonumber(v) or 0) > 0 then ef[#ef + 1] = e[2] .. " " .. v .. "%" end
         end
         if #ef > 0 then catatLog("Efek cantik aktif: " .. table.concat(ef, ", ")) end
       end
@@ -3796,8 +3784,8 @@ local function laporanStatusFitur(s)
     local adaEfek = false
     for _, ef in ipairs({ { "eqVok", "Equalizer vokal" }, { "kompVok", "Kompresor vokal" }, { "hangat", "Kehangatan" },
       { "chorus", "Chorus" }, { "gaung", "Gaung atau reverb" }, { "gema", "Gema atau echo" }, { "lebar", "Pelebar stereo" } }) do
-      local v = s[ef[1]] or "mati"
-      if v ~= "mati" then adaEfek = true; t(ef[2] .. ": " .. v) end
+      local v = s[ef[1]] or "0"
+      if (tonumber(v) or 0) > 0 then adaEfek = true; t(ef[2] .. ": " .. v .. " persen") end
     end
     if not adaEfek then t("Semua efek cantik: mati") end
   end
@@ -4098,10 +4086,12 @@ bukaPengaturan = function()
 
   local ids = {}
   local daftarCentang = {}
+  local daftarSlider = {}
 
   local function idEntri(t)
     if t[1] == "pilih" then return "p_" .. t[2]
     elseif t[1] == "centang" then return "c_" .. t[2]
+    elseif t[1] == "slider" then return "s_" .. t[2]
     else return t[2] end
   end
 
@@ -4140,6 +4130,9 @@ bukaPengaturan = function()
         table.insert(daftarCentang, t[2])
       elseif t[1] == "tombol" then
         table.insert(kont, brs("ic_" .. t[2], IKON[t[2]], wsek, { Button, id = t[2], text = t[3], layout_width = "fill", allCaps = false }))
+      elseif t[1] == "slider" then
+        table.insert(kont, brs("ic_s_" .. t[2], IKON[t[2]], wsek, { Button, id = "s_" .. t[2], layout_width = "fill", allCaps = false }))
+        daftarSlider[#daftarSlider + 1] = { kunci = t[2], nama = t[3] }
       end
     end
     table.insert(isi, kont)
@@ -4179,11 +4172,72 @@ bukaPengaturan = function()
     for _, k in ipairs(daftarCentang) do
       if ids["c_" .. k] then ids["c_" .. k].setChecked(s[k] == "1") end
     end
+    for _, sl in ipairs(daftarSlider) do
+      local b = ids["s_" .. sl.kunci]
+      if b then b.setText(sl.nama .. ": " .. (tonumber(s[sl.kunci]) or 0) .. " persen. Ketuk untuk mengatur") end
+    end
   end
   local function ambilCentang()
     for _, k in ipairs(daftarCentang) do
       if ids["c_" .. k] then s[k] = ids["c_" .. k].isChecked() and "1" or "0" end
     end
+  end
+
+  -- Layar atur slider: naik/turun dengan tombol volume atau tombol di layar, nilai diucapkan.
+  local function aturSlider(kunci, nama)
+    local nilai = tonumber(s[kunci]) or 0
+    local langkah = tonumber(s.langkahSlider) or 2
+    local idS = {}
+    local dS = LuaDialog(CTX)
+    dS.View = loadlayout({ ScrollView, layout_width = "fill", layout_height = "fill",
+      { LinearLayout, orientation = "vertical", layout_width = "fill", padding = "12dp",
+        { TextView, id = "bacaS", layout_width = "fill", textSize = "18sp" },
+        { Button, id = "naikS", text = "Naik", layout_width = "fill", allCaps = false },
+        { Button, id = "turunS", text = "Turun", layout_width = "fill", allCaps = false },
+        { Button, id = "nolS", text = "Matikan, jadikan 0 persen", layout_width = "fill", allCaps = false },
+        { Button, id = "simpanS", text = "Simpan dan tutup", layout_width = "fill", allCaps = false },
+      } }, idS)
+    dS.setTitle(nama)
+    local function tampil(ucap)
+      idS.bacaS.setText(nama .. ": " .. nilai .. " persen. Tekan tombol volume, atau tombol Naik dan Turun, untuk mengubah. Langkah " .. langkah .. " persen.")
+      if ucap then bicara(nilai .. " persen") end
+    end
+    local function ubah(arah)
+      nilai = nilai + arah * langkah
+      if nilai < 0 then nilai = 0 end
+      if nilai > 100 then nilai = 100 end
+      tampil(true)
+    end
+    idS.naikS.onClick = function() ubah(1) end
+    idS.turunS.onClick = function() ubah(-1) end
+    idS.nolS.onClick = function() nilai = 0; tampil(true) end
+    idS.simpanS.onClick = function()
+      s[kunci] = tostring(nilai); pcall(function() dS.hide() end); segarkan()
+      bicara(nama .. " disetel " .. nilai .. " persen")
+    end
+    -- Coba tangkap tombol volume (kalau Jieshuo atau sistem tidak merebutnya)
+    pcall(function()
+      local lis = luajava.createProxy("android.content.DialogInterface$OnKeyListener", {
+        onKey = function(dlg, keyCode, event)
+          local kc = tonumber(tostring(keyCode)) or 0
+          if kc == 24 or kc == 25 then
+            local act = 0
+            pcall(function() act = tonumber(tostring(event.getAction())) or 0 end)
+            if act == 0 then ubah(kc == 24 and 1 or -1) end
+            return true
+          end
+          return false
+        end
+      })
+      dS.setOnKeyListener(lis)
+    end)
+    tampil(false)
+    dS.show()
+    local function dorong()
+      pcall(function() idS.bacaS.performAccessibilityAction(64, nil) end)
+      pcall(function() idS.bacaS.sendAccessibilityEvent(8) end)
+    end
+    nanti(150, dorong); nanti(400, dorong)
   end
 
   -- Perbarui apa yang tampak: header sesuai mode, isi menu hanya yang terbuka.
@@ -4283,6 +4337,11 @@ bukaPengaturan = function()
         end)
       end
     end
+  end
+
+  for _, sl in ipairs(daftarSlider) do
+    local b = ids["s_" .. sl.kunci]
+    if b then b.onClick = function() ambilCentang(); aturSlider(sl.kunci, sl.nama) end end
   end
 
   if ids.c_ratakan then

@@ -175,3 +175,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Gema: feedback diredam one-pole (eDamp 0.3) supaya pantulan meredup tiap ulang, lebih alami.
 - Lua: baris log tambahan "Efek cantik aktif: ..." tiap rekaman supaya mudah dianalisa. NOMOR_PENGOLAH_MIN=24.
 - Uji JVM TestHall: ekor gaung memanjang per tingkat (lvl1 ekor~1s pendek, lvl3 masih ada di 4 dtk) — stabil, tanpa NaN, meluruh. Harness 57/57, lock 57/57.
+
+## 3.40 (pengolah dex 25)
+- Efek cantik jadi slider halus 0-100 persen (bukan lagi mati/ringan/sedang/kuat). Langkah bisa diatur: setelan "Langkah slider" 1/2/5/10 persen (standar 2).
+- Dex (Pengolah.java 3.23): field efek jadi double 0..100; atur simpan apa adanya; siapkan kirim /100 ke Cantik; konstruktor Cantik pakai intensitas kontinu p=0..1 dan interpolasi semua parameter (EQ pres=p*5/air=p*4; komp thresh -12..-26/rasio1.5..5/makeup0..7; hangat drive1..3.5/mix0..0.55; chorus mix0..0.5/depth/rate; gaung room0.80..0.92/size1.0..2.4/wet0..0.6/predelay10..40ms; gema delay100..270ms/fb0..0.55/mix0..0.45; lebar 1..2).
+- Lua: baris tampilan jenis "slider" (tombol s_<kunci> buka layar atur), aturSlider dengan tombol Naik/Turun + coba tangkap tombol volume lewat DialogInterface.OnKeyListener (createProxy, dibungkus pcall; kalau Jieshuo merebut volume, tombol layar tetap jalan), nilai diucapkan tiap ubah. buatPengolah kirim s.<efek> langsung (0-100). Skenario nasyidmerdu pakai persen (eq30 komp30 hangat25 chorus35 gaung40 lebar40). Laporan status & log "Efek cantik aktif" dalam persen.
+- Uji JVM: 0% = efek mati tanpa crash; 34% vs 36% beda tipis (halus); semua efek 100% mono+stereo terbatas <=32767 tanpa NaN; gaung 100% = aula megah (RT60 ~6 dtk). Harness 57/57, lock 57/57.
