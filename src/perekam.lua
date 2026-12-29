@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.38"
+local VERSI = "3.39"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 23
+local NOMOR_PENGOLAH_MIN = 24
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -2162,6 +2162,14 @@ mulaiRekam = function(s, modeTes)
         (R.infoKunci and (" (" .. R.infoKunci:gsub(" untuk .*", ""):gsub("Memakai kalibrasi .*", "memakai kalibrasi tempat") .. (R.nomorTempat and (", tempat nomor " .. R.nomorTempat) or "") .. ")") or ""),
         tostring(s.jarakMasuk), s.suaraOrang == "1" and "hidup" or "mati",
         s.duamik, s.ratakan, s.penguat, tostring(s.air), tostring(s.neuralRekam)))
+      do
+        local ef = {}
+        for _, e in ipairs({ { "eqVok", "eq-vokal" }, { "kompVok", "kompresor" }, { "hangat", "kehangatan" },
+          { "chorus", "chorus" }, { "gaung", "gaung" }, { "gema", "gema" }, { "lebar", "pelebar" } }) do
+          local v = s[e[1]] or "mati"; if v ~= "mati" then ef[#ef + 1] = e[2] .. " " .. v end
+        end
+        if #ef > 0 then catatLog("Efek cantik aktif: " .. table.concat(ef, ", ")) end
+      end
     end
   else
     catatLog("Pengolah suara dimatikan di pengaturan")

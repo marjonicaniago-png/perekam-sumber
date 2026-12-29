@@ -169,3 +169,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Dex (Pengolah.java 3.21): kelas Cantik + BqVok (biquad, nama dibedakan dari Biquad lama), Comb & Allpass (Freeverb). Rantai: EQ vokal (HP 85Hz + peak 3.5kHz + highshelf 9kHz) -> kompresor (deteksi gabungan, atт5ms/rel150ms) -> kehangatan (tanh ternormalisasi) -> chorus (2 LFO, delay ~22ms) -> gaung (4 comb+2 allpass, feedback 0.76-0.86) -> gema (delay 120-250ms, feedback) -> pelebar stereo (mid/side). Dipanggil cantikFx.proses(y,ch) sesudah penguat, sebelum limiter; dibuat di siapkan() kalau ada yang menyala.
 - Lua: setelan eqVok/kompVok/hangat/chorus/gaung/gema/lebar, seksi "Efek Suara Cantik" (Lanjutan), skenario "nasyidmerdu" (semua efek ringan + stereo), atur() di buatPengolah (mati/ringan/sedang/kuat->0-3), laporan status "EFEK SUARA CANTIK".
 - Uji JVM TestFx: tiap efek lvl2 menghasilkan sinyal berhingga <33000, tak NaN, tak nol; pelebar stereo ok; ekor reverb meluruh ke senyap (stabil, tanpa runaway). Harness 57/57, lock 57/57.
+
+## 3.39 (pengolah dex 24)
+- Gaung diubah jadi hall sungguhan (sebelumnya terasa kamar mandi). Freeverb penuh: 8 comb + 4 allpass (dulu 4+2) untuk tail rapat/halus; pre-delay (15/25/35 ms) untuk kesan ruang luas; ukuran ruang membesar per tingkat (size 1.0/1.5/2.2 menskala delay comb+allpass); feedback 0.84/0.90/0.94 untuk ekor panjang; stereo spread (offset kanan) skala ukuran; fixedgain 0.015 ala Freeverb; gWet 0.3/0.42/0.55, gDry 0.9.
+- Gema: feedback diredam one-pole (eDamp 0.3) supaya pantulan meredup tiap ulang, lebih alami.
+- Lua: baris log tambahan "Efek cantik aktif: ..." tiap rekaman supaya mudah dianalisa. NOMOR_PENGOLAH_MIN=24.
+- Uji JVM TestHall: ekor gaung memanjang per tingkat (lvl1 ekor~1s pendek, lvl3 masih ada di 4 dtk) — stabil, tanpa NaN, meluruh. Harness 57/57, lock 57/57.
