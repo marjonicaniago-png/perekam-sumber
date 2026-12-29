@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.40"
+local VERSI = "3.41"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 25
+local NOMOR_PENGOLAH_MIN = 26
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -226,7 +226,10 @@ local AWAL = {
   kunciKuat = "halus", kunciTempat = "", jedaDengar = "3",
   jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
   -- Efek suara cantik (untuk nasyid/vokal; nilai 0-100 persen, diatur dengan slider)
-  eqVok = "0", kompVok = "0", hangat = "0", chorus = "0", gaung = "0", gema = "0", lebar = "0", langkahSlider = "2",
+  eqVok = "0", kompVok = "0", hangat = "0", chorus = "0",
+  gJumlah = "0", gJeda = "0", gPanjang = "0", gUkuran = "0", gGelap = "0", gRendah = "0", gRapat = "0", gMod = "0",
+  eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0",
+  lebar = "0", langkahSlider = "2", presetCantik = "mati",
   skenario = "bebas", narasi = "mati", narasiMenu = "0", narasiGaya = "potong", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
@@ -241,7 +244,10 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "olah", "gaya", "bising", "dengung", "jelas", "bass", "treble", "desis", "imbang", "ratakan", "penguat", "fade",
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
   "jarakMasuk", "suaraOrang", "neuralRekam", "air",
-  "eqVok", "kompVok", "hangat", "chorus", "gaung", "gema", "lebar", "langkahSlider",
+  "eqVok", "kompVok", "hangat", "chorus",
+  "gJumlah", "gJeda", "gPanjang", "gUkuran", "gGelap", "gRendah", "gRapat", "gMod",
+  "eJumlah", "eJarak", "ePantul", "eCerah", "ePingpong",
+  "lebar", "langkahSlider", "presetCantik",
   "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
   "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
@@ -263,7 +269,40 @@ local SKENARIO = {
   tutorialnarasi = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus", jarakMasuk = "sedang", aec = "1", air = "mati", suaraOrang = "0", narasi = "hidup" },
   nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati" },
   nasyidmerdu = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", neuralRekam = "mati", saluran = "stereo", narasi = "mati",
-    eqVok = "30", kompVok = "30", hangat = "25", chorus = "35", gaung = "40", gema = "0", lebar = "40" },
+    eqVok = "35", kompVok = "30", hangat = "25", chorus = "35",
+    gJumlah = "45", gJeda = "30", gPanjang = "52", gUkuran = "60", gGelap = "38", gRendah = "42", gRapat = "65", gMod = "30",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "45", presetCantik = "nasyidmerdu" },
+}
+
+-- Preset efek suara cantik: menyetel semua slider sekaligus, dengan nilai acuan studio/akustik.
+-- Panjang ekor (gPanjang) & jeda awal (gJeda) terpisah dari ukuran, meniru alat reverb mahal.
+local EFEK_KUNCI = {
+  eqVok = true, kompVok = true, hangat = true, chorus = true,
+  gJumlah = true, gJeda = true, gPanjang = true, gUkuran = true, gGelap = true, gRendah = true, gRapat = true, gMod = true,
+  eJumlah = true, eJarak = true, ePantul = true, eCerah = true, ePingpong = true, lebar = true,
+}
+local PRESET = {
+  mati = { eqVok = "0", kompVok = "0", hangat = "0", chorus = "0",
+    gJumlah = "0", gJeda = "0", gPanjang = "0", gUkuran = "0", gGelap = "0", gRendah = "0", gRapat = "0", gMod = "0",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "0" },
+  vokaldekat = { eqVok = "25", kompVok = "25", hangat = "20", chorus = "0",
+    gJumlah = "35", gJeda = "25", gPanjang = "25", gUkuran = "30", gGelap = "45", gRendah = "55", gRapat = "55", gMod = "15",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "20" },
+  platvokal = { eqVok = "40", kompVok = "30", hangat = "15", chorus = "0",
+    gJumlah = "45", gJeda = "18", gPanjang = "42", gUkuran = "45", gGelap = "20", gRendah = "45", gRapat = "80", gMod = "10",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "35" },
+  aula = { eqVok = "25", kompVok = "20", hangat = "25", chorus = "0",
+    gJumlah = "50", gJeda = "38", gPanjang = "62", gUkuran = "70", gGelap = "40", gRendah = "40", gRapat = "65", gMod = "35",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "45" },
+  masjidagung = { eqVok = "20", kompVok = "15", hangat = "30", chorus = "0",
+    gJumlah = "55", gJeda = "55", gPanjang = "90", gUkuran = "95", gGelap = "60", gRendah = "50", gRapat = "70", gMod = "40",
+    eJumlah = "18", eJarak = "60", ePantul = "20", eCerah = "15", ePingpong = "0", lebar = "55" },
+  panggung = { eqVok = "30", kompVok = "30", hangat = "20", chorus = "10",
+    gJumlah = "45", gJeda = "30", gPanjang = "45", gUkuran = "55", gGelap = "35", gRendah = "45", gRapat = "60", gMod = "25",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "40" },
+  nasyidmerdu = { eqVok = "35", kompVok = "30", hangat = "25", chorus = "35",
+    gJumlah = "45", gJeda = "30", gPanjang = "52", gUkuran = "60", gGelap = "38", gRendah = "42", gRapat = "65", gMod = "30",
+    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "45" },
 }
 
 -- Ikon (emoji) per kunci/tombol. Ditaruh di TextView tersendiri di kiri, ditandai tak-penting untuk
@@ -274,7 +313,9 @@ local IKON = {
   gaya = "🎵", bass = "🎵", treble = "🎵", jelas = "✨", imbang = "⚖️",
   bising = "🔇", ns = "🔇", aec = "🌀", dengung = "🌊", desis = "🔉", suaraOrang = "🗣️",
   kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧", narasi = "📢", narasiMenu = "📋", narasiGaya = "✂️",
-  eqVok = "🎚️", kompVok = "📏", hangat = "🔥", chorus = "👥", gaung = "🏛️", gema = "🔊", lebar = "↔️",
+  eqVok = "🎚️", kompVok = "📏", hangat = "🔥", chorus = "👥", lebar = "↔️", presetCantik = "🎛️",
+  gJumlah = "🏛️", gJeda = "⏱️", gPanjang = "📏", gUkuran = "📐", gGelap = "🌙", gRendah = "🔻", gRapat = "🧱", gMod = "🌊",
+  eJumlah = "🔊", eJarak = "↔️", ePantul = "🔁", eCerah = "✨", ePingpong = "🏓",
   bKalibrasi = "📐", bTempat = "📍",
   jarakMasuk = "📏", duamik = "🎙️",
   penguat = "🔊", agc = "🔊", agc2 = "🔊", ratakan = "📶", fade = "🎚️",
@@ -289,11 +330,13 @@ local IKON = {
 local IKON_SEKSI = {
   ["Sumber Audio"] = "🎙️", ["Karakter Suara"] = "🎵", ["Pengendalian Kebisingan"] = "🔇",
   ["Jarak dan Arah"] = "📏", ["Dinamika Suara"] = "🔊", ["Perekaman"] = "⏺️",
+  ["Efek: Preset dan Suara"] = "🎛️", ["Efek: Gaung atau Ruang"] = "🏛️", ["Efek: Gema atau Pantulan"] = "🔊",
   ["Hasil dan Berbagi"] = "📤", ["Profil dan Sistem"] = "⚙️",
 }
 local WARNA_SEKSI = {
   ["Sumber Audio"] = "#1E88E5", ["Karakter Suara"] = "#00897B", ["Pengendalian Kebisingan"] = "#F4511E",
   ["Jarak dan Arah"] = "#8E24AA", ["Dinamika Suara"] = "#43A047", ["Perekaman"] = "#E53935",
+  ["Efek: Preset dan Suara"] = "#00838F", ["Efek: Gaung atau Ruang"] = "#5E35B1", ["Efek: Gema atau Pantulan"] = "#C62828",
   ["Hasil dan Berbagi"] = "#6D4C41", ["Profil dan Sistem"] = "#546E7A",
 }
 
@@ -367,6 +410,10 @@ local PILIHAN = {
   { kunci = "narasiGaya", judul = "Gaya narasi", nilai = { "potong", "antre" },
     label = { "Potong, ikuti fokus terkini, paling responsif",
       "Antre, bacakan semua berurutan sampai habis" } },
+  { kunci = "presetCantik", judul = "Preset efek", nilai = { "sendiri", "mati", "vokaldekat", "platvokal", "aula", "masjidagung", "panggung", "nasyidmerdu" },
+    label = { "Atur sendiri", "Mati, tanpa efek", "Vokal dekat, ruang kecil yang intim dan jernih",
+      "Plat vokal, terang dan menonjol", "Aula, megah dan lapang", "Masjid Agung, sangat luas dan khusyuk",
+      "Panggung, aula sedang", "Nasyid merdu, vokal lembut berpadu gaung" } },
   { kunci = "langkahSlider", judul = "Langkah slider efek", nilai = { "1", "2", "5", "10" },
     label = { "1 persen, paling halus", "2 persen", "5 persen", "10 persen, paling cepat" } },
   { kunci = "dengar", judul = "Dengar langsung lewat earphone", nilai = { "mati", "pelan", "sedang", "keras" },
@@ -436,14 +483,30 @@ local TAMPILAN = {
   { "centang", "ratakan", "Penyamaan volume, supaya suara tidak pecah" },
   { "centang", "fade", "Fade masuk dan keluar" },
 
-  { "judul", "Efek Suara Cantik" },
+  { "judul", "Efek: Preset dan Suara" },
+  { "pilih", "presetCantik" },
   { "pilih", "langkahSlider" },
   { "slider", "eqVok", "Equalizer vokal, kejernihan" },
   { "slider", "kompVok", "Kompresor vokal, ratakan seperti studio" },
   { "slider", "hangat", "Kehangatan suara" },
   { "slider", "chorus", "Chorus, menggandakan suara" },
-  { "slider", "gaung", "Gaung atau reverb, kesan ruang" },
-  { "slider", "gema", "Gema atau echo, pantulan" },
+
+  { "judul", "Efek: Gaung atau Ruang" },
+  { "slider", "gJumlah", "Gaung, jumlah atau banyaknya gaung" },
+  { "slider", "gJeda", "Gaung, jeda awal, jarak sebelum gaung muncul" },
+  { "slider", "gPanjang", "Gaung, panjang ekor, lama gaung" },
+  { "slider", "gUkuran", "Gaung, ukuran ruang" },
+  { "slider", "gGelap", "Gaung, kehangatan, meredam nada tinggi" },
+  { "slider", "gRendah", "Gaung, potong rendah, buang dengung bawah" },
+  { "slider", "gRapat", "Gaung, kerapatan, kehalusan ekor" },
+  { "slider", "gMod", "Gaung, modulasi, agar tidak terdengar logam" },
+
+  { "judul", "Efek: Gema atau Pantulan" },
+  { "slider", "eJumlah", "Gema, jumlah atau banyaknya gema" },
+  { "slider", "eJarak", "Gema, jarak antar pantulan" },
+  { "slider", "ePantul", "Gema, banyak pantulan, berapa kali mengulang" },
+  { "slider", "eCerah", "Gema, kecerahan pantulan" },
+  { "slider", "ePingpong", "Gema, pingpong kiri kanan, khusus stereo" },
   { "slider", "lebar", "Pelebar stereo, khusus rekaman stereo" },
 
   { "judul", "Perekaman" },
@@ -842,7 +905,10 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("air", ({ mati = 0, ringan = 1, sedang = 2, penuh = 3 })[s.air] or 0)
   -- Efek suara cantik (nilai 0-100 persen langsung)
   atur("eqvok", s.eqVok); atur("kompvok", s.kompVok); atur("hangat", s.hangat)
-  atur("chorus", s.chorus); atur("gaung", s.gaung); atur("gema", s.gema); atur("lebar", s.lebar)
+  atur("chorus", s.chorus); atur("lebar", s.lebar)
+  atur("gjumlah", s.gJumlah); atur("gjeda", s.gJeda); atur("gpanjang", s.gPanjang); atur("gukuran", s.gUkuran)
+  atur("ggelap", s.gGelap); atur("grendah", s.gRendah); atur("grapat", s.gRapat); atur("gmod", s.gMod)
+  atur("ejumlah", s.eJumlah); atur("ejarak", s.eJarak); atur("epantul", s.ePantul); atur("ecerah", s.eCerah); atur("epingpong", s.ePingpong)
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
   p.siapkan()
@@ -2153,10 +2219,11 @@ mulaiRekam = function(s, modeTes)
       do
         local ef = {}
         for _, e in ipairs({ { "eqVok", "eq-vokal" }, { "kompVok", "kompresor" }, { "hangat", "kehangatan" },
-          { "chorus", "chorus" }, { "gaung", "gaung" }, { "gema", "gema" }, { "lebar", "pelebar" } }) do
+          { "chorus", "chorus" }, { "gJumlah", "gaung" }, { "gPanjang", "panjang gaung" }, { "gJeda", "jeda gaung" },
+          { "eJumlah", "gema" }, { "lebar", "pelebar" } }) do
           local v = s[e[1]] or "0"; if (tonumber(v) or 0) > 0 then ef[#ef + 1] = e[2] .. " " .. v .. "%" end
         end
-        if #ef > 0 then catatLog("Efek cantik aktif: " .. table.concat(ef, ", ")) end
+        if #ef > 0 then catatLog("Preset efek: " .. tostring(s.presetCantik or "sendiri") .. ". Aktif: " .. table.concat(ef, ", ")) end
       end
     end
   else
@@ -3781,9 +3848,16 @@ local function laporanStatusFitur(s)
 
   t("== EFEK SUARA CANTIK ==")
   do
+    t("Preset efek: " .. tostring(s.presetCantik or "sendiri"))
     local adaEfek = false
     for _, ef in ipairs({ { "eqVok", "Equalizer vokal" }, { "kompVok", "Kompresor vokal" }, { "hangat", "Kehangatan" },
-      { "chorus", "Chorus" }, { "gaung", "Gaung atau reverb" }, { "gema", "Gema atau echo" }, { "lebar", "Pelebar stereo" } }) do
+      { "chorus", "Chorus" },
+      { "gJumlah", "Gaung jumlah" }, { "gJeda", "Gaung jeda awal" }, { "gPanjang", "Gaung panjang ekor" },
+      { "gUkuran", "Gaung ukuran ruang" }, { "gGelap", "Gaung kehangatan" }, { "gRendah", "Gaung potong rendah" },
+      { "gRapat", "Gaung kerapatan" }, { "gMod", "Gaung modulasi" },
+      { "eJumlah", "Gema jumlah" }, { "eJarak", "Gema jarak" }, { "ePantul", "Gema banyak pantul" },
+      { "eCerah", "Gema kecerahan" }, { "ePingpong", "Gema pingpong" },
+      { "lebar", "Pelebar stereo" } }) do
       local v = s[ef[1]] or "0"
       if (tonumber(v) or 0) > 0 then adaEfek = true; t(ef[2] .. ": " .. v .. " persen") end
     end
@@ -4212,7 +4286,9 @@ bukaPengaturan = function()
     idS.turunS.onClick = function() ubah(-1) end
     idS.nolS.onClick = function() nilai = 0; tampil(true) end
     idS.simpanS.onClick = function()
-      s[kunci] = tostring(nilai); pcall(function() dS.hide() end); segarkan()
+      s[kunci] = tostring(nilai)
+      if EFEK_KUNCI[kunci] then s.presetCantik = "sendiri"; s.olah = "1" end
+      pcall(function() dS.hide() end); segarkan()
       bicara(nama .. " disetel " .. nilai .. " persen")
     end
     -- Coba tangkap tombol volume (kalau Jieshuo atau sistem tidak merebutnya)
@@ -4307,7 +4383,13 @@ bukaPengaturan = function()
         pilih(p.judul, p.label, function(i)
           s[p.kunci] = p.nilai[i]
           local ucap = p.judul .. ", " .. p.label[i]
-          if p.kunci == "skenario" and SKENARIO[p.nilai[i]] then
+          if p.kunci == "presetCantik" then
+            if PRESET[p.nilai[i]] then
+              for k, v in pairs(PRESET[p.nilai[i]]) do s[k] = v end
+              if p.nilai[i] ~= "mati" then s.olah = "1" end
+              ucap = ucap .. ". Semua slider efek disesuaikan."
+            end
+          elseif p.kunci == "skenario" and SKENARIO[p.nilai[i]] then
             for k, v in pairs(SKENARIO[p.nilai[i]]) do s[k] = v end
             if s.gaya and GAYA[s.gaya] then for k, v in pairs(GAYA[s.gaya]) do s[k] = v end end
             s.olah = "1"
