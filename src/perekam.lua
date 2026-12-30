@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.41"
+local VERSI = "3.42"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -254,24 +254,31 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
 
 -- Gaya suara siap pakai
 local GAYA = {
-  kajian = { bising = "sedang", dengung = "kuat", jelas = "sedang", bass = "-2", treble = "0", desis = "ringan", ratakan = "1", penguat = "0" },
+  kajian = { bising = "sedang", dengung = "kuat", jelas = "kuat", bass = "-2", treble = "2", desis = "ringan", ratakan = "1", penguat = "0" },
   ruangan = { bising = "ringan", dengung = "ringan", jelas = "sedang", bass = "0", treble = "0", desis = "ringan", ratakan = "1", penguat = "0" },
   wawancara = { bising = "ringan", dengung = "ringan", jelas = "kuat", bass = "0", treble = "2", desis = "ringan", ratakan = "1", penguat = "0" },
-  nasyid = { bising = "mati", dengung = "ringan", jelas = "mati", bass = "2", treble = "0", desis = "mati", ratakan = "0", penguat = "0" },
+  nasyid = { bising = "mati", dengung = "ringan", jelas = "mati", bass = "2", treble = "2", desis = "ringan", ratakan = "0", penguat = "0" },
 }
 local KUNCI_GAYA = { bising = true, dengung = true, jelas = true, bass = true, treble = true, desis = true, ratakan = true, penguat = true }
 
 -- Skenario rekam: paket cepat yang menyetel sumber mik, pengunci, jarak, gema, dan gaya sekaligus.
+-- Tiap skenario menyetel Gaya suara (tone), Preset efek (lewat field "efek"), dan tangkapan sekaligus.
+-- Urutan terapan: GAYA dulu, lalu PRESET efek, lalu field skenario menimpa (khusus tempat ribut).
 local SKENARIO = {
-  kajian    = { gaya = "kajian",    mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "sedang", jarakMasuk = "sedang",  air = "mati", suaraOrang = "1" },
-  wawancara = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus",  jarakMasuk = "longgar", air = "mati", suaraOrang = "0" },
-  tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0", narasi = "mati" },
-  tutorialnarasi = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus", jarakMasuk = "sedang", aec = "1", air = "mati", suaraOrang = "0", narasi = "hidup" },
-  nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati" },
-  nasyidmerdu = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", neuralRekam = "mati", saluran = "stereo", narasi = "mati",
-    eqVok = "35", kompVok = "30", hangat = "25", chorus = "35",
-    gJumlah = "45", gJeda = "30", gPanjang = "52", gUkuran = "60", gGelap = "38", gRendah = "42", gRapat = "65", gMod = "30",
-    eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "45", presetCantik = "nasyidmerdu" },
+  kajian    = { gaya = "kajian",    mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "sedang", jarakMasuk = "sedang",  air = "mati", suaraOrang = "1", saluran = "mono", efek = "mati" },
+  wawancara = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus",  jarakMasuk = "longgar", air = "mati", suaraOrang = "0", saluran = "mono", efek = "mati" },
+  ruangan   = { gaya = "ruangan",   mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", suaraOrang = "0", saluran = "stereo", efek = "vokaldekat" },
+  tutorial  = { gaya = "wawancara", mikSumber = "hp",       kunci = "mati",     jarakMasuk = "longgar", aec = "0", air = "mati", suaraOrang = "0", narasi = "mati", efek = "mati" },
+  tutorialnarasi = { gaya = "wawancara", mikSumber = "otomatis", kunci = "otomatis", kunciKuat = "halus", jarakMasuk = "sedang", aec = "1", air = "mati", suaraOrang = "0", narasi = "hidup", efek = "mati" },
+  nasyid    = { gaya = "nasyid",    mikSumber = "otomatis", kunci = "mati",     jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati", efek = "mati" },
+  nasyidmerdu = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", neuralRekam = "mati", saluran = "stereo", narasi = "mati", efek = "nasyidmerdu" },
+  vokal     = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati", efek = "platvokal" },
+  aula      = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati", efek = "aula" },
+  masjidagung = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati", efek = "masjidagung" },
+  panggung  = { gaya = "nasyid", mikSumber = "otomatis", kunci = "mati", jarakMasuk = "longgar", air = "mati", saluran = "stereo", narasi = "mati", efek = "panggung" },
+  pasar     = { gaya = "wawancara", mikSumber = "otomatis", kunci = "dekat",  kunciKuat = "sedang", jarakMasuk = "dekat", air = "sedang", neuralRekam = "ringan", bising = "sedang", dengung = "ringan", suaraOrang = "1", saluran = "mono", efek = "mati" },
+  bengkel   = { gaya = "wawancara", mikSumber = "otomatis", kunci = "dekat",  kunciKuat = "kuat",   jarakMasuk = "dekat", air = "mati", neuralRekam = "sedang", bising = "kuat", dengung = "kuat", suaraOrang = "1", saluran = "mono", efek = "mati" },
+  jalanraya = { gaya = "wawancara", mikSumber = "otomatis", kunci = "sedang", kunciKuat = "sedang", jarakMasuk = "dekat", air = "mati", neuralRekam = "ringan", bising = "sedang", dengung = "kuat", suaraOrang = "1", saluran = "mono", efek = "mati" },
 }
 
 -- Preset efek suara cantik: menyetel semua slider sekaligus, dengan nilai acuan studio/akustik.
@@ -359,14 +366,22 @@ local PILIHAN = {
     label = { "Mono", "Stereo" } },
   { kunci = "batas", judul = "Berhenti otomatis", nilai = { "0", "30", "60", "120", "180" },
     label = { "Mati", "30 menit", "1 jam", "2 jam", "3 jam" } },
-  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "tutorial", "tutorialnarasi", "nasyid", "nasyidmerdu" },
+  { kunci = "skenario", judul = "Skenario rekam", nilai = { "bebas", "kajian", "wawancara", "ruangan", "tutorial", "tutorialnarasi", "nasyid", "nasyidmerdu", "vokal", "aula", "masjidagung", "panggung", "pasar", "bengkel", "jalanraya" },
     label = { "Bebas, pakai setelan saya sendiri",
       "Kajian di masjid, satu mik, jamaah agak jauh tetap ditutup",
       "Wawancara atau tanya-jawab, suara dekat dan agak jauh sama-sama masuk",
+      "Ruangan, rekaman ruang umum yang seimbang dengan sedikit ruang",
       "Tutorial dengan suara HP: TTS lewat speaker ikut terekam, gema HP tidak dilawan",
       "Tutorial narasi bersih: bacaan layar direkam sebagai suara TTS bersih, sebaiknya pakai earphone",
-      "Nasyid atau musik, stereo, tanpa pengunci",
-      "Nasyid merdu: stereo plus efek cantik lembut (gaung, chorus, equalizer, kehangatan, kompresor, pelebar)" } },
+      "Nasyid atau musik, stereo, suara alami tanpa efek",
+      "Nasyid merdu: stereo plus efek cantik lembut, gaung aula dan chorus",
+      "Vokal plat, suara menonjol dan merdu untuk rekaman vokal",
+      "Aula, kesan ruang megah dan lapang",
+      "Masjid Agung, kesan sangat luas dan khusyuk",
+      "Panggung, aula sedang untuk penampilan",
+      "Pasar, tempat ramai: bising ditekan, fokus suara dekat",
+      "Bengkel, mesin keras: peredam kuat, tahan ledakan suara",
+      "Jalan raya, lalu lintas dan angin: potong rendah kuat, penguat otomatis dimatikan" } },
   { kunci = "gaya", judul = "Gaya suara", nilai = { "kajian", "ruangan", "wawancara", "nasyid", "sendiri" },
     label = { "Kajian di masjid", "Ceramah di ruangan kecil", "Wawancara atau rekaman dekat",
       "Nasyid atau musik, sebaiknya stereo", "Atur sendiri" } },
@@ -4287,7 +4302,7 @@ bukaPengaturan = function()
     idS.nolS.onClick = function() nilai = 0; tampil(true) end
     idS.simpanS.onClick = function()
       s[kunci] = tostring(nilai)
-      if EFEK_KUNCI[kunci] then s.presetCantik = "sendiri"; s.olah = "1" end
+      if EFEK_KUNCI[kunci] then s.presetCantik = "sendiri"; s.olah = "1"; s.skenario = "bebas" end
       pcall(function() dS.hide() end); segarkan()
       bicara(nama .. " disetel " .. nilai .. " persen")
     end
@@ -4387,11 +4402,15 @@ bukaPengaturan = function()
             if PRESET[p.nilai[i]] then
               for k, v in pairs(PRESET[p.nilai[i]]) do s[k] = v end
               if p.nilai[i] ~= "mati" then s.olah = "1" end
+              s.skenario = "bebas"
               ucap = ucap .. ". Semua slider efek disesuaikan."
             end
           elseif p.kunci == "skenario" and SKENARIO[p.nilai[i]] then
-            for k, v in pairs(SKENARIO[p.nilai[i]]) do s[k] = v end
-            if s.gaya and GAYA[s.gaya] then for k, v in pairs(GAYA[s.gaya]) do s[k] = v end end
+            local sk = SKENARIO[p.nilai[i]]
+            if sk.gaya and GAYA[sk.gaya] then for k, v in pairs(GAYA[sk.gaya]) do s[k] = v end end
+            if sk.efek and PRESET[sk.efek] then for k, v in pairs(PRESET[sk.efek]) do s[k] = v end end
+            for k, v in pairs(sk) do if k ~= "efek" then s[k] = v end end
+            if sk.efek then s.presetCantik = sk.efek end
             s.olah = "1"
             ucap = ucap .. ". Semua setelan disesuaikan untuk skenario ini."
           elseif p.kunci == "gaya" and GAYA[p.nilai[i]] then
