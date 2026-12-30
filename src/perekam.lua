@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.42"
+local VERSI = "3.43"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -1285,6 +1285,7 @@ local function nilaiDetik(R)
   local terjeda = R.jeda or R.jedaTelepon
   -- Deteksi mikrofon bisu (akses mikrofon dimatikan atau dipakai aplikasi lain)
   if R.puncak == 0 then R.detikNol = R.detikNol + 1 else R.detikNol = 0 end
+  if R.tes and R.puncak > (R.tesMax or 0) then R.tesMax = R.puncak end
   if R.detikNol >= 3 and now - R.bisuTerakhir > 30000 then
     R.bisuTerakhir = now
     if R.mikLuar or R.mikMinta == "eksternal" or R.mikMinta == "bluetooth" then
@@ -2426,10 +2427,17 @@ local function putarTes(R)
       end
     end)
   end
+  local tm = R.tesMax or 0
+  local vonis
+  if tm < 700 then vonis = "Level suara sangat pelan, dekatkan HP ke sumber suara."
+  elseif tm < 3000 then vonis = "Level suara pelan, dekatkan HP sedikit."
+  elseif tm < 20000 then vonis = "Level suara bagus."
+  elseif tm < 31000 then vonis = "Level suara kuat tapi masih aman."
+  else vonis = "Level suara terlalu keras, jauhkan HP sedikit." end
   local function selesaiTes()
     hapus(FILE_TES)
     hapus(FILE_TES_OLAH)
-    bicara((hasilUkur and (hasilUkur .. " ") or "") .. "Tes selesai. Membuka pengaturan.")
+    bicara(vonis .. " " .. (hasilUkur and (hasilUkur .. " ") or "") .. "Tes selesai. Membuka pengaturan.")
     nanti(hasilUkur and 7000 or 2000, function() bukaPengaturan() end)
   end
   if R.rafOlah then
