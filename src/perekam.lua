@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.44"
+local VERSI = "3.45"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -45,7 +45,7 @@ local FILE_LOG = FOLDER_DATA .. "/log.txt"
 local FILE_CADANGAN = FOLDER_DATA .. "/cadangan.aac"
 local FILE_TES = FOLDER_DATA .. "/tes_sebelum.wav"
 local FILE_TES_OLAH = FOLDER_DATA .. "/tes_sesudah.wav"
-local NOMOR_PENGOLAH_MIN = 26
+local NOMOR_PENGOLAH_MIN = 27
 local FILE_MANUAL_DEX = FOLDER_DATA .. "/pengolah.dex"
 local FILE_CEK = FOLDER_DATA .. "/pustaka_cek.txt"
 local URL_RILIS = "https://github.com/marjonicaniago-png/pengolah-suara-jieshuo/releases/download/terbaru/"
@@ -227,7 +227,7 @@ local AWAL = {
   jarakMasuk = "longgar", suaraOrang = "0", neuralRekam = "mati", air = "mati",
   -- Efek suara cantik (untuk nasyid/vokal; nilai 0-100 persen, diatur dengan slider)
   eqVok = "0", kompVok = "0", hangat = "0", chorus = "0",
-  gJumlah = "0", gJeda = "0", gPanjang = "0", gUkuran = "0", gGelap = "0", gRendah = "0", gRapat = "0", gMod = "0",
+  gJumlah = "0", gJeda = "0", gPanjang = "0", gUkuran = "0", gGelap = "0", gRendah = "0", gRapat = "0", gMod = "0", gLebar = "0",
   eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0",
   lebar = "0", langkahSlider = "2", presetCantik = "mati",
   skenario = "bebas", narasi = "mati", narasiMenu = "0", narasiGaya = "potong", latensiRendah = "0", modeSetelan = "lanjutan",
@@ -245,7 +245,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "kunci", "duamik", "perbarui", "kunciDb", "dengar", "jedaDengar", "kunciKuat", "kunciTempat",
   "jarakMasuk", "suaraOrang", "neuralRekam", "air",
   "eqVok", "kompVok", "hangat", "chorus",
-  "gJumlah", "gJeda", "gPanjang", "gUkuran", "gGelap", "gRendah", "gRapat", "gMod",
+  "gJumlah", "gJeda", "gPanjang", "gUkuran", "gGelap", "gRendah", "gRapat", "gMod", "gLebar",
   "eJumlah", "eJarak", "ePantul", "eCerah", "ePingpong",
   "lebar", "langkahSlider", "presetCantik",
   "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
@@ -285,30 +285,30 @@ local SKENARIO = {
 -- Panjang ekor (gPanjang) & jeda awal (gJeda) terpisah dari ukuran, meniru alat reverb mahal.
 local EFEK_KUNCI = {
   eqVok = true, kompVok = true, hangat = true, chorus = true,
-  gJumlah = true, gJeda = true, gPanjang = true, gUkuran = true, gGelap = true, gRendah = true, gRapat = true, gMod = true,
+  gJumlah = true, gJeda = true, gPanjang = true, gUkuran = true, gGelap = true, gRendah = true, gRapat = true, gMod = true, gLebar = true,
   eJumlah = true, eJarak = true, ePantul = true, eCerah = true, ePingpong = true, lebar = true,
 }
 local PRESET = {
   mati = { eqVok = "0", kompVok = "0", hangat = "0", chorus = "0",
-    gJumlah = "0", gJeda = "0", gPanjang = "0", gUkuran = "0", gGelap = "0", gRendah = "0", gRapat = "0", gMod = "0",
+    gJumlah = "0", gJeda = "0", gPanjang = "0", gUkuran = "0", gGelap = "0", gRendah = "0", gRapat = "0", gMod = "0", gLebar = "0",
     eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "0" },
   vokaldekat = { eqVok = "25", kompVok = "25", hangat = "20", chorus = "0",
-    gJumlah = "35", gJeda = "25", gPanjang = "25", gUkuran = "30", gGelap = "45", gRendah = "55", gRapat = "55", gMod = "15",
+    gJumlah = "35", gJeda = "25", gPanjang = "25", gUkuran = "30", gGelap = "45", gRendah = "55", gRapat = "55", gMod = "15", gLebar = "20",
     eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "20" },
   platvokal = { eqVok = "40", kompVok = "30", hangat = "15", chorus = "0",
-    gJumlah = "45", gJeda = "18", gPanjang = "42", gUkuran = "45", gGelap = "20", gRendah = "45", gRapat = "80", gMod = "10",
+    gJumlah = "45", gJeda = "18", gPanjang = "42", gUkuran = "45", gGelap = "20", gRendah = "45", gRapat = "80", gMod = "10", gLebar = "25",
     eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "35" },
   aula = { eqVok = "25", kompVok = "20", hangat = "25", chorus = "0",
-    gJumlah = "50", gJeda = "38", gPanjang = "62", gUkuran = "70", gGelap = "40", gRendah = "40", gRapat = "65", gMod = "35",
+    gJumlah = "50", gJeda = "38", gPanjang = "62", gUkuran = "70", gGelap = "40", gRendah = "40", gRapat = "65", gMod = "35", gLebar = "40",
     eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "45" },
   masjidagung = { eqVok = "20", kompVok = "15", hangat = "30", chorus = "0",
-    gJumlah = "55", gJeda = "55", gPanjang = "90", gUkuran = "95", gGelap = "60", gRendah = "50", gRapat = "70", gMod = "40",
+    gJumlah = "55", gJeda = "55", gPanjang = "90", gUkuran = "95", gGelap = "60", gRendah = "50", gRapat = "70", gMod = "40", gLebar = "45",
     eJumlah = "18", eJarak = "60", ePantul = "20", eCerah = "15", ePingpong = "0", lebar = "55" },
   panggung = { eqVok = "30", kompVok = "30", hangat = "20", chorus = "10",
-    gJumlah = "45", gJeda = "30", gPanjang = "45", gUkuran = "55", gGelap = "35", gRendah = "45", gRapat = "60", gMod = "25",
+    gJumlah = "45", gJeda = "30", gPanjang = "45", gUkuran = "55", gGelap = "35", gRendah = "45", gRapat = "60", gMod = "25", gLebar = "35",
     eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "40" },
   nasyidmerdu = { eqVok = "35", kompVok = "30", hangat = "25", chorus = "35",
-    gJumlah = "45", gJeda = "30", gPanjang = "52", gUkuran = "60", gGelap = "38", gRendah = "42", gRapat = "65", gMod = "30",
+    gJumlah = "45", gJeda = "30", gPanjang = "52", gUkuran = "60", gGelap = "38", gRendah = "42", gRapat = "65", gMod = "30", gLebar = "35",
     eJumlah = "0", eJarak = "0", ePantul = "0", eCerah = "0", ePingpong = "0", lebar = "45" },
 }
 
@@ -321,7 +321,7 @@ local IKON = {
   bising = "🔇", ns = "🔇", aec = "🌀", dengung = "🌊", desis = "🔉", suaraOrang = "🗣️",
   kunci = "🎯", kunciKuat = "🎯", neuralRekam = "🧠", air = "💧", narasi = "📢", narasiMenu = "📋", narasiGaya = "✂️",
   eqVok = "🎚️", kompVok = "📏", hangat = "🔥", chorus = "👥", lebar = "↔️", presetCantik = "🎛️",
-  gJumlah = "🏛️", gJeda = "⏱️", gPanjang = "📏", gUkuran = "📐", gGelap = "🌙", gRendah = "🔻", gRapat = "🧱", gMod = "🌊",
+  gJumlah = "🏛️", gJeda = "⏱️", gPanjang = "📏", gUkuran = "📐", gGelap = "🌙", gRendah = "🔻", gRapat = "🧱", gMod = "🌊", gLebar = "↔️",
   eJumlah = "🔊", eJarak = "↔️", ePantul = "🔁", eCerah = "✨", ePingpong = "🏓",
   bKalibrasi = "📐", bTempat = "📍",
   jarakMasuk = "📏", duamik = "🎙️",
@@ -515,6 +515,7 @@ local TAMPILAN = {
   { "slider", "gRendah", "Gaung, potong rendah, buang dengung bawah" },
   { "slider", "gRapat", "Gaung, kerapatan, kehalusan ekor" },
   { "slider", "gMod", "Gaung, modulasi, agar tidak terdengar logam" },
+  { "slider", "gLebar", "Gaung, lebar stereo kiri-kanan, khusus rekaman stereo" },
 
   { "judul", "Efek: Gema atau Pantulan" },
   { "slider", "eJumlah", "Gema, jumlah atau banyaknya gema" },
@@ -929,7 +930,7 @@ local function buatPengolah(s, ch, pakaiMonitor)
   atur("eqvok", s.eqVok); atur("kompvok", s.kompVok); atur("hangat", s.hangat)
   atur("chorus", s.chorus); atur("lebar", s.lebar)
   atur("gjumlah", s.gJumlah); atur("gjeda", s.gJeda); atur("gpanjang", s.gPanjang); atur("gukuran", s.gUkuran)
-  atur("ggelap", s.gGelap); atur("grendah", s.gRendah); atur("grapat", s.gRapat); atur("gmod", s.gMod)
+  atur("ggelap", s.gGelap); atur("grendah", s.gRendah); atur("grapat", s.gRapat); atur("gmod", s.gMod); atur("glebar", s.gLebar)
   atur("ejumlah", s.eJumlah); atur("ejarak", s.eJarak); atur("epantul", s.ePantul); atur("ecerah", s.eCerah); atur("epingpong", s.ePingpong)
   atur("monitor", pakaiMonitor and 1 or 0)
   atur("duamik", (s.duamik == "1" and ch == 2) and 1 or 0)
@@ -3884,7 +3885,7 @@ local function laporanStatusFitur(s)
       { "chorus", "Chorus" },
       { "gJumlah", "Gaung jumlah" }, { "gJeda", "Gaung jeda awal" }, { "gPanjang", "Gaung panjang ekor" },
       { "gUkuran", "Gaung ukuran ruang" }, { "gGelap", "Gaung kehangatan" }, { "gRendah", "Gaung potong rendah" },
-      { "gRapat", "Gaung kerapatan" }, { "gMod", "Gaung modulasi" },
+      { "gRapat", "Gaung kerapatan" }, { "gMod", "Gaung modulasi" }, { "gLebar", "Gaung lebar stereo" },
       { "eJumlah", "Gema jumlah" }, { "eJarak", "Gema jarak" }, { "ePantul", "Gema banyak pantul" },
       { "eCerah", "Gema kecerahan" }, { "ePingpong", "Gema pingpong" },
       { "lebar", "Pelebar stereo" } }) do

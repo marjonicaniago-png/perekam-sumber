@@ -205,3 +205,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Perbaikan: rapiJelas default jadi "mati". Label diperjelas ("untuk mik HP" / "hanya kalau pakai mik jepit"). Migrasi sekali (migJelas): pengguna lama yang sudah menyimpan rapiJelas="sedang" otomatis dipaksa "mati" satu kali saat muat setelan, lalu disimpan; bisa dinyalakan lagi manual bila benar pakai mik jepit.
 - Belum disentuh: Tes bandingkan & kalibrasi belum mencatat setelan aktif ke log (ditunda, akan ditambah).
 - Uji: harness 57/57, lock 57/57, inner 57/57.
+
+## 3.45 (pengolah dex 27)
+- Gaung LEBAR STEREO (gLebar, param ke-19 P_GLEBAR): M/S widening pada ekor wet saja, suara kering tetap di tengah, aman mono (sum = mid). Rentang side 1..2.3x. Slider di akhir bagian Gaung. Preset: vokaldekat 20, platvokal 25, aula 40, masjidagung 45, panggung 35, nasyidmerdu 35. Acuan: SoundOnSound (Mid/Side, jangan maksimal), iZotope Nectar (Width 0-100%). Pingpong gaung TIDAK ditambah (survei: pingpong itu efek delay, sudah ada di gema).
+- eqVok lengkap kurva vokal standar: tambah pemotong mud peaking 300Hz Q1.2 gain -pEq*4 (sebelum presence). Jadi: potong gemuruh 85Hz, potong mud 300Hz, presence 3.5kHz, udara 9kHz. Acuan: iZotope/Orphiq/audio.com vocal EQ chart.
+- Uji JVM TestMax 12/12 (termasuk lebar 100% & masjidagung+lebar): terbatas <1,1, tanpa NaN, ekor meluruh, mono aman. Harness 57/57, lock 57/57, inner 57/57.
+- PANDUAN diperbarui ke 23 bagian (dari 20): tambah "Efek suara cantik", "Membersihkan dan merapikan", "Patokan setelan"; Skenario rekam diperluas (koordinasi + tempat ribut); Tes bandingkan sebut verdikt level. uji.lua assertion 20->23.
