@@ -199,3 +199,9 @@ nomornya = nomor run build, dan plugin butuh minimal `NOMOR_PENGOLAH_MIN`.
 - Tambahan baru yang aman: verdikt tingkat level suara yang diucapkan setelah "Coba mikrofon" (sangat pelan/pelan/bagus/kuat aman/terlalu keras), sebagai alat ukur level ramah tunanetra sebelum merekam, tanpa mengganggu rekaman asli. R.tesMax dilacak selama tes.
 - Uji: harness 57/57, lock 57/57, inner terpublikasi 57/57.
 - DITUNDA (Paket 3, perlu uji di HP): pra-rekam, perekaman aktif-suara (VOX), 24-bit, penanda, rekam cadangan dua tingkat. Semua mengubah mesin rekam langsung -> dibangun satu per satu dengan uji HP, bukan diborong.
+
+## 3.44 (perbaikan Pembersih)
+- Keluhan Joni+teman: file yang sudah bagus jadi rusak setelah dibersihkan (Pembersih/Rapikan). Diagnosis: Pembersih selalu menerapkan EQ kejelasan "mik jepit" (rapiJelas default "sedang" -> jelas=1: -6dB@280, +4dB@3200, highshelf -4dB@6500). Hampir tak ada yang pakai mik jepit (hanya Joni punya, tak dipakai lama), jadi EQ itu mewarnai rekaman mik HP yang sudah bersih -> terdengar rusak. Saat rekaman berisik, manfaat buang bising menutupi warna EQ; saat sudah bersih, tinggal warnanya -> "biasanya bagus, sekarang rusak". Kode PembersihDalam sendiri TIDAK diubah (bukan bug baru).
+- Perbaikan: rapiJelas default jadi "mati". Label diperjelas ("untuk mik HP" / "hanya kalau pakai mik jepit"). Migrasi sekali (migJelas): pengguna lama yang sudah menyimpan rapiJelas="sedang" otomatis dipaksa "mati" satu kali saat muat setelan, lalu disimpan; bisa dinyalakan lagi manual bila benar pakai mik jepit.
+- Belum disentuh: Tes bandingkan & kalibrasi belum mencatat setelan aktif ke log (ditunda, akan ditambah).
+- Uji: harness 57/57, lock 57/57, inner 57/57.

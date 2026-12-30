@@ -35,7 +35,7 @@ import "java.text.SimpleDateFormat"
 import "java.net.URL"
 import "dalvik.system.DexClassLoader"
 
-local VERSI = "3.43"
+local VERSI = "3.44"
 local AKAR = "/storage/emulated/0/jieshuo"
 local FOLDER_REKAMAN = AKAR .. "/Rekaman"
 local FOLDER_DATA = AKAR .. "/PerekamBangJoni"
@@ -233,7 +233,7 @@ local AWAL = {
   skenario = "bebas", narasi = "mati", narasiMenu = "0", narasiGaya = "potong", latensiRendah = "0", modeSetelan = "lanjutan",
   -- Pembersih dalam (merapikan setelah rekam)
   rapi = "tanya", rapiKualitas = "sedang", rapiPindai = "1",
-  rapiJelas = "sedang", rapiRatakan = "1", neural = "mati",
+  rapiJelas = "mati", rapiRatakan = "1", neural = "mati", migJelas = "0",
   getarKuat = "kuat",
   -- Suara pemberitahuan
   ttsMesin = "com.google.android.tts", ttsMesinNama = "Google TTS", ttsSuara = "otomatis",
@@ -249,7 +249,7 @@ local URUTAN = { "format", "kualitas", "mik", "mikSumber", "saluran", "batas", "
   "eJumlah", "eJarak", "ePantul", "eCerah", "ePingpong",
   "lebar", "langkahSlider", "presetCantik",
   "narasi", "narasiMenu", "narasiGaya", "skenario", "latensiRendah", "tawarKal", "modeSetelan",
-  "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "getarKuat",
+  "rapi", "rapiKualitas", "rapiPindai", "rapiJelas", "rapiRatakan", "neural", "migJelas", "getarKuat",
   "ttsMesin", "ttsMesinNama", "ttsSuara", "ttsSuaraNama", "ttsCepat", "ttsNada", "ttsVolume", "ttsJalur" }
 
 -- Gaya suara siap pakai
@@ -442,7 +442,7 @@ local PILIHAN = {
   { kunci = "rapiKualitas", judul = "Kualitas hasil rapi", nilai = { "hemat", "sedang", "jernih" },
     label = { "Hemat, file paling kecil", "Sedang, bagus untuk ceramah", "Jernih, file sedikit lebih besar" } },
   { kunci = "rapiJelas", judul = "Kejelasan mik jepit saat merapikan", nilai = { "mati", "sedang", "kuat" },
-    label = { "Mati, biarkan apa adanya", "Sedang, jelas dan natural", "Kuat, paling jelas" } },
+    label = { "Mati, biarkan apa adanya, untuk mik HP", "Sedang, hanya kalau pakai mik jepit", "Kuat, hanya kalau pakai mik jepit" } },
   { kunci = "neural", judul = "Penyaring neural saat merapikan", nilai = { "mati", "ringan", "sedang", "penuh" },
     label = { "Mati", "Ringan", "Sedang, buang air mengalir dan deru lebar",
       "Penuh, paling bersih, tapi suara bisa sedikit tumpul. Hanya untuk rekaman 48 kHz" } },
@@ -574,6 +574,7 @@ local function labelDari(p, v, s)
   return v
 end
 
+local simpanSetelan
 local function muatSetelan()
   local s = salin(AWAL)
   local isi = nil
@@ -583,10 +584,16 @@ local function muatSetelan()
   for k, v in pairs(t) do
     if AWAL[k] ~= nil then s[k] = v end
   end
+  -- Migrasi sekali: EQ mik jepit tak boleh menyala sendiri (hampir tak ada yang pakai mik jepit).
+  if s.migJelas ~= "1" then
+    s.rapiJelas = "mati"
+    s.migJelas = "1"
+    pcall(function() simpanSetelan(s) end)
+  end
   return s, true
 end
 
-local function simpanSetelan(s)
+simpanSetelan = function(s)
   local t = {}
   for _, k in ipairs(URUTAN) do t[#t + 1] = k .. "=" .. tostring(s[k]) end
   tulisTeks(FILE_SETELAN, table.concat(t, "\n") .. "\n", false)
